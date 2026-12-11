@@ -1,0 +1,408 @@
+{
+  "title": "Tamil (OVR 2012)",
+  "description": "Tamil Bible O.V.R. 2012 (BSI)",
+  "copyrights": "Bible Society of India",
+  "revision": 1,
+  "fonts": "Baloo Thambi,Arial,Helvetica,sans-serif,Calibri",
+  "sizefactor": 1,
+  "dbFileName": "tamil_ovr_2012.db",
+  "baseSource": "tamil_ovr.db",
+  "books": [
+    {
+      "bookNum": 1,
+      "name": "ஆதியாகமம்",
+      "folder": "01-ஆதியாகமம்",
+      "chapters": 50
+    },
+    {
+      "bookNum": 2,
+      "name": "யாத்திராகமம்",
+      "folder": "02-யாத்திராகமம்",
+      "chapters": 40
+    },
+    {
+      "bookNum": 3,
+      "name": "லேவியராகமம்",
+      "folder": "03-லேவியராகமம்",
+      "chapters": 27
+    },
+    {
+      "bookNum": 4,
+      "name": "எண்ணாகமம்",
+      "folder": "04-எண்ணாகமம்",
+      "chapters": 36
+    },
+    {
+      "bookNum": 5,
+      "name": "உபாகமம்",
+      "folder": "05-உபாகமம்",
+      "chapters": 34
+    },
+    {
+      "bookNum": 6,
+      "name": "யோசுவா",
+      "folder": "06-யோசுவா",
+      "chapters": 24
+    },
+    {
+      "bookNum": 7,
+      "name": "நியாயாதிபதிகள்",
+      "folder": "07-நியாயாதிபதிகள்",
+      "chapters": 21
+    },
+    {
+      "bookNum": 8,
+      "name": "ரூத்",
+      "folder": "08-ரூத்",
+      "chapters": 4
+    },
+    {
+      "bookNum": 9,
+      "name": "1 சாமுவேல்",
+      "folder": "09-1-சாமுவேல்",
+      "chapters": 31
+    },
+    {
+      "bookNum": 10,
+      "name": "2 சாமுவேல்",
+      "folder": "10-2-சாமுவேல்",
+      "chapters": 24
+    },
+    {
+      "bookNum": 11,
+      "name": "1 இராஜாக்கள்",
+      "folder": "11-1-இராஜாக்கள்",
+      "chapters": 22
+    },
+    {
+      "bookNum": 12,
+      "name": "2 இராஜாக்கள்",
+      "folder": "12-2-இராஜாக்கள்",
+      "chapters": 25
+    },
+    {
+      "bookNum": 13,
+      "name": "1 நாளாகமம்",
+      "folder": "13-1-நாளாகமம்",
+      "chapters": 29
+    },
+    {
+      "bookNum": 14,
+      "name": "2 நாளாகமம்",
+      "folder": "14-2-நாளாகமம்",
+      "chapters": 36
+    },
+    {
+      "bookNum": 15,
+      "name": "எஸ்றா",
+      "folder": "15-எஸ்றா",
+      "chapters": 10
+    },
+    {
+      "bookNum": 16,
+      "name": "நெகேமியா",
+      "folder": "16-நெகேமியா",
+      "chapters": 13
+    },
+    {
+      "bookNum": 17,
+      "name": "எஸ்தர்",
+      "folder": "17-எஸ்தர்",
+      "chapters": 10
+    },
+    {
+      "bookNum": 18,
+      "name": "யோபு",
+      "folder": "18-யோபு",
+      "chapters": 42
+    },
+    {
+      "bookNum": 19,
+      "name": "சங்கீதம்",
+      "folder": "19-சங்கீதம்",
+      "chapters": 150
+    },
+    {
+      "bookNum": 20,
+      "name": "நீதிமொழிகள்",
+      "folder": "20-நீதிமொழிகள்",
+      "chapters": 31
+    },
+    {
+      "bookNum": 21,
+      "name": "பிரசங்கி",
+      "folder": "21-பிரசங்கி",
+      "chapters": 12
+    },
+    {
+      "bookNum": 22,
+      "name": "உன்னதப்பாட்டு",
+      "folder": "22-உன்னதப்பாட்டு",
+      "chapters": 8
+    },
+    {
+      "bookNum": 23,
+      "name": "ஏசாயா",
+      "folder": "23-ஏசாயா",
+      "chapters": 66
+    },
+    {
+      "bookNum": 24,
+      "name": "எரேமியா",
+      "folder": "24-எரேமியா",
+      "chapters": 52
+    },
+    {
+      "bookNum": 25,
+      "name": "புலம்பல்",
+      "folder": "25-புலம்பல்",
+      "chapters": 5
+    },
+    {
+      "bookNum": 26,
+      "name": "எசேக்கியேல்",
+      "folder": "26-எசேக்கியேல்",
+      "chapters": 48
+    },
+    {
+      "bookNum": 27,
+      "name": "தானியேல்",
+      "folder": "27-தானியேல்",
+      "chapters": 12
+    },
+    {
+      "bookNum": 28,
+      "name": "ஓசியா",
+      "folder": "28-ஓசியா",
+      "chapters": 14
+    },
+    {
+      "bookNum": 29,
+      "name": "யோவேல்",
+      "folder": "29-யோவேல்",
+      "chapters": 3
+    },
+    {
+      "bookNum": 30,
+      "name": "ஆமோஸ்",
+      "folder": "30-ஆமோஸ்",
+      "chapters": 9
+    },
+    {
+      "bookNum": 31,
+      "name": "ஒபதியா",
+      "folder": "31-ஒபதியா",
+      "chapters": 1
+    },
+    {
+      "bookNum": 32,
+      "name": "யோனா",
+      "folder": "32-யோனா",
+      "chapters": 4
+    },
+    {
+      "bookNum": 33,
+      "name": "மீகா",
+      "folder": "33-மீகா",
+      "chapters": 7
+    },
+    {
+      "bookNum": 34,
+      "name": "நாகூம்",
+      "folder": "34-நாகூம்",
+      "chapters": 3
+    },
+    {
+      "bookNum": 35,
+      "name": "ஆபகூக்",
+      "folder": "35-ஆபகூக்",
+      "chapters": 3
+    },
+    {
+      "bookNum": 36,
+      "name": "செப்பனியா",
+      "folder": "36-செப்பனியா",
+      "chapters": 3
+    },
+    {
+      "bookNum": 37,
+      "name": "ஆகாய்",
+      "folder": "37-ஆகாய்",
+      "chapters": 2
+    },
+    {
+      "bookNum": 38,
+      "name": "சகரியா",
+      "folder": "38-சகரியா",
+      "chapters": 14
+    },
+    {
+      "bookNum": 39,
+      "name": "மல்கியா",
+      "folder": "39-மல்கியா",
+      "chapters": 4
+    },
+    {
+      "bookNum": 40,
+      "name": "மத்தேயு",
+      "folder": "40-மத்தேயு",
+      "chapters": 28
+    },
+    {
+      "bookNum": 41,
+      "name": "மாற்கு",
+      "folder": "41-மாற்கு",
+      "chapters": 16
+    },
+    {
+      "bookNum": 42,
+      "name": "லூக்கா",
+      "folder": "42-லூக்கா",
+      "chapters": 24
+    },
+    {
+      "bookNum": 43,
+      "name": "யோவான்",
+      "folder": "43-யோவான்",
+      "chapters": 21
+    },
+    {
+      "bookNum": 44,
+      "name": "அப்போஸ்தலர்",
+      "folder": "44-அப்போஸ்தலர்",
+      "chapters": 28
+    },
+    {
+      "bookNum": 45,
+      "name": "ரோமர்",
+      "folder": "45-ரோமர்",
+      "chapters": 16
+    },
+    {
+      "bookNum": 46,
+      "name": "1 கொரிந்தியர்",
+      "folder": "46-1-கொரிந்தியர்",
+      "chapters": 16
+    },
+    {
+      "bookNum": 47,
+      "name": "2 கொரிந்தியர்",
+      "folder": "47-2-கொரிந்தியர்",
+      "chapters": 13
+    },
+    {
+      "bookNum": 48,
+      "name": "கலாத்தியர்",
+      "folder": "48-கலாத்தியர்",
+      "chapters": 6
+    },
+    {
+      "bookNum": 49,
+      "name": "எபேசியர்",
+      "folder": "49-எபேசியர்",
+      "chapters": 6
+    },
+    {
+      "bookNum": 50,
+      "name": "பிலிப்பியர்",
+      "folder": "50-பிலிப்பியர்",
+      "chapters": 4
+    },
+    {
+      "bookNum": 51,
+      "name": "கொலோசெயர்",
+      "folder": "51-கொலோசெயர்",
+      "chapters": 4
+    },
+    {
+      "bookNum": 52,
+      "name": "1 தெசலோனிக்கேயர்",
+      "folder": "52-1-தெசலோனிக்கேயர்",
+      "chapters": 5
+    },
+    {
+      "bookNum": 53,
+      "name": "2 தெசலோனிக்கேயர்",
+      "folder": "53-2-தெசலோனிக்கேயர்",
+      "chapters": 3
+    },
+    {
+      "bookNum": 54,
+      "name": "1 தீமோத்தேயு",
+      "folder": "54-1-தீமோத்தேயு",
+      "chapters": 6
+    },
+    {
+      "bookNum": 55,
+      "name": "2 தீமோத்தேயு",
+      "folder": "55-2-தீமோத்தேயு",
+      "chapters": 4
+    },
+    {
+      "bookNum": 56,
+      "name": "தீத்து",
+      "folder": "56-தீத்து",
+      "chapters": 3
+    },
+    {
+      "bookNum": 57,
+      "name": "பிலேமோன்",
+      "folder": "57-பிலேமோன்",
+      "chapters": 1
+    },
+    {
+      "bookNum": 58,
+      "name": "எபிரெயர்",
+      "folder": "58-எபிரெயர்",
+      "chapters": 13
+    },
+    {
+      "bookNum": 59,
+      "name": "யாக்கோபு",
+      "folder": "59-யாக்கோபு",
+      "chapters": 5
+    },
+    {
+      "bookNum": 60,
+      "name": "1 பேதுரு",
+      "folder": "60-1-பேதுரு",
+      "chapters": 5
+    },
+    {
+      "bookNum": 61,
+      "name": "2 பேதுரு",
+      "folder": "61-2-பேதுரு",
+      "chapters": 3
+    },
+    {
+      "bookNum": 62,
+      "name": "1 யோவான்",
+      "folder": "62-1-யோவான்",
+      "chapters": 5
+    },
+    {
+      "bookNum": 63,
+      "name": "2 யோவான்",
+      "folder": "63-2-யோவான்",
+      "chapters": 1
+    },
+    {
+      "bookNum": 64,
+      "name": "3 யோவான்",
+      "folder": "64-3-யோவான்",
+      "chapters": 1
+    },
+    {
+      "bookNum": 65,
+      "name": "யூதா",
+      "folder": "65-யூதா",
+      "chapters": 1
+    },
+    {
+      "bookNum": 66,
+      "name": "வெளிப்படுத்தின விசேஷம்",
+      "folder": "66-வெளிப்படுத்தின-விசேஷம்",
+      "chapters": 22
+    }
+  ]
+}

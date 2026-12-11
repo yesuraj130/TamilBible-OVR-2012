@@ -1,0 +1,6 @@
+{
+  "name": "TamilBible-OVR-2012",
+  "description": "Tamil Bible OVR (2012) text repository and VerseView SQLite database builder.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
