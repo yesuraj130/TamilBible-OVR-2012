@@ -41,6 +41,27 @@ jobs:
             build/tamil_ovr_2012.db
             build/tamil_ovr_2012.db.sha256
 
+      - name: Update rolling latest tag on main push
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git tag -f latest "${GITHUB_SHA}"
+          git push origin refs/tags/latest --force
+
+      - name: Auto-release latest database on push to main
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: latest
+          name: Tamil Bible OVR (2012) — Latest
+          body: |
+            Automatically compiled from `main` commit `${{ github.sha }}`.
+          make_latest: true
+          files: |
+            build/tamil_ovr_2012.db
+            build/tamil_ovr_2012.db.sha256
+
       - name: Attach database to Release (tag push or published release)
         if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'release'
         uses: softprops/action-gh-release@v2
