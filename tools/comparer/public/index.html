@@ -1,0 +1,381 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, viewport-fit=cover">
+  <title>Bible DB Comparer &amp; Git Editor — TamilBible-OVR-2012</title>
+  <meta name="description" content="SQLite &amp; Git Local Bible Database Comparer, Diff Inspector, and Assisted Verse Editor for TamilBible-OVR-2012">
+  <meta property="og:title" content="TamilBible-OVR-2012 — Bible DB Comparer">
+  <meta property="og:description" content="Compare Bible SQLite databases and edit TamilBible-OVR-2012 Git Local verses directly with safe diff review and GitHub push.">
+  <link rel="stylesheet" href="/comparer.css">
+  <!-- SQLite WebAssembly Engine (for client-side .db parsing) -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/sql.js/1.12.0/sql-wasm.js"></script>
+</head>
+<body>
+  <div class="comparer-container">
+    <!-- Top Header -->
+    <header class="comparer-header">
+      <div class="comparer-header-brand">
+        <div class="comparer-icon-box bible-icon-box">📖</div>
+        <div class="comparer-header-titles">
+          <h1 class="comparer-title">Bible DB Comparer &amp; Git Editor</h1>
+          <p class="comparer-subtitle">TamilBible-OVR-2012 • VerseView SQLite &amp; Git Local Diff Inspector</p>
+        </div>
+      </div>
+      <div class="comparer-header-nav">
+        <button type="button" id="btn-open-commit-modal" class="btn-cleaner-nav btn-git-commit" title="Review Git Local changes and push to GitHub main">
+          <span>🚀</span>
+          <span class="nav-btn-text">Commit &amp; Push</span>
+          <span id="git-dirty-badge" class="git-dirty-badge" style="display: none;">0</span>
+        </button>
+        <button type="button" id="btn-open-reset-modal" class="btn-cleaner-nav" title="Manage / Reset cloned temporary repositories">
+          <span>🔄</span>
+          <span class="nav-btn-text">Clones</span>
+        </button>
+        <button type="button" id="btn-fullscreen-bible-comparer" class="btn-cleaner-nav" title="Toggle Fullscreen Mode">
+          <span>⛶</span>
+          <span class="nav-btn-text" id="fullscreen-text-bible-comparer">Fullscreen</span>
+        </button>
+        <button type="button" id="btn-export-html" class="btn-cleaner-nav" title="Export filtered diffs as HTML report">📄 <span class="nav-btn-text">HTML</span></button>
+        <button type="button" id="btn-export-csv" class="btn-cleaner-nav" title="Export filtered diffs as CSV (Excel-safe UTF-8)">📊 <span class="nav-btn-text">CSV</span></button>
+        <button type="button" id="btn-export-json" class="btn-cleaner-nav" title="Export filtered diffs as JSON">💾 <span class="nav-btn-text">JSON</span></button>
+      </div>
+    </header>
+
+    <!-- Render Restart / Recovery Banner -->
+    <div class="recovery-banner" id="recovery-banner" style="display: none;" role="status" aria-live="polite">
+      <span class="bible-spinner"></span>
+      <span id="recovery-banner-text">Session reset due to server restart — re-cloning repository...</span>
+    </div>
+
+    <!-- Upload / Source Selector Strip -->
+    <section class="db-upload-strip" aria-label="Bible Database Setup">
+      <!-- Database A -->
+      <div class="db-dropzone-card" id="dropzone-a" title="Click or drop SQLite Bible .db file for Database A">
+        <input type="file" id="file-input-a" accept=".db,.sqlite,.sqlite3" style="display: none;">
+        <div class="db-card-info" id="card-info-a">
+          <div class="db-badge-icon db-badge-a">A</div>
+          <div class="db-card-text">
+            <div class="db-meta-title" id="title-db-a">Bible A (Reference)</div>
+            <div class="db-meta-sub" id="sub-db-a">
+              <span>Pick Git Local, VerseView DB, or drop .db</span>
+            </div>
+          </div>
+        </div>
+        <div class="db-actions-quick bible-db-actions">
+          <select id="select-server-a" class="bible-server-select" title="Load Git Local or VerseViewServer Bible into A">
+            <option value="">⚡ Select Source...</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- Swap Button -->
+      <div class="swap-btn-container">
+        <button type="button" class="btn-swap-dbs" id="btn-swap-dbs" title="Swap Database A &amp; B">⇄</button>
+      </div>
+
+      <!-- Database B -->
+      <div class="db-dropzone-card" id="dropzone-b" title="Click or drop SQLite Bible .db file for Database B">
+        <input type="file" id="file-input-b" accept=".db,.sqlite,.sqlite3" style="display: none;">
+        <div class="db-card-info" id="card-info-b">
+          <div class="db-badge-icon db-badge-b">B</div>
+          <div class="db-card-text">
+            <div class="db-meta-title" id="title-db-b">Bible B (Target)</div>
+            <div class="db-meta-sub" id="sub-db-b">
+              <span>Pick Git Local, VerseView DB, or drop .db</span>
+            </div>
+          </div>
+        </div>
+        <div class="db-actions-quick bible-db-actions">
+          <select id="select-server-b" class="bible-server-select" title="Load Git Local or VerseViewServer Bible into B">
+            <option value="">⚡ Select Source...</option>
+          </select>
+        </div>
+      </div>
+    </section>
+
+    <!-- Live Download & Parse Progress Banner -->
+    <div class="bible-loading-banner" id="bible-loading-banner" style="display: none;" aria-live="polite"></div>
+
+    <!-- Summary Tabs -->
+    <nav class="comparer-summary-grid" id="comparer-summary-grid" aria-label="Comparison Categories">
+      <button type="button" class="summary-tab-card active" id="tab-summary-all">
+        <div class="summary-tab-left">
+          <span class="summary-tab-icon">📊</span>
+          <span class="summary-tab-label">All Diffs</span>
+        </div>
+        <span class="summary-tab-count" id="count-summary-all">0</span>
+      </button>
+      <button type="button" class="summary-tab-card tab-modified" id="tab-summary-modified">
+        <div class="summary-tab-left">
+          <span class="summary-tab-icon">📝</span>
+          <span class="summary-tab-label" style="color: #fbbf24;">Modified (&Delta;)</span>
+        </div>
+        <span class="summary-tab-count" style="color: #fbbf24;" id="count-summary-modified">0</span>
+      </button>
+      <button type="button" class="summary-tab-card tab-added" id="tab-summary-added">
+        <div class="summary-tab-left">
+          <span class="summary-tab-icon">➕</span>
+          <span class="summary-tab-label" style="color: #34d399;">Only in B (+B)</span>
+        </div>
+        <span class="summary-tab-count" style="color: #34d399;" id="count-summary-added">0</span>
+      </button>
+      <button type="button" class="summary-tab-card tab-removed" id="tab-summary-removed">
+        <div class="summary-tab-left">
+          <span class="summary-tab-icon">➖</span>
+          <span class="summary-tab-label" style="color: #f87171;">Only in A (-A)</span>
+        </div>
+        <span class="summary-tab-count" style="color: #f87171;" id="count-summary-removed">0</span>
+      </button>
+      <button type="button" class="summary-tab-card" id="tab-summary-unchanged">
+        <div class="summary-tab-left">
+          <span class="summary-tab-icon">🔒</span>
+          <span class="summary-tab-label">Unchanged (=)</span>
+        </div>
+        <span class="summary-tab-count" style="color: #94a3b8;" id="count-summary-unchanged">0</span>
+      </button>
+    </nav>
+
+    <!-- Main Workspace -->
+    <main class="comparer-workspace">
+      <!-- Toolbar Row 1: Title, Search, Book Filter, View Mode -->
+      <div class="comparer-toolbar bible-toolbar">
+        <div class="comparer-toolbar-info">
+          <div class="bible-toolbar-title-row">
+            <h2 id="comparer-workspace-title">Bible Comparison Results</h2>
+            <span id="bible-similarity-badge" class="bible-similarity-badge" style="display: none;"></span>
+          </div>
+          <div id="comparer-workspace-subtitle">Select Git Local, sync VerseViewServer Bibles, or drop two SQLite .db files to compare.</div>
+        </div>
+        <div class="bible-toolbar-right">
+          <input type="text" id="comparer-search-input" class="comparer-search-input" placeholder="🔍 Ref (Psa 2:1, 19:2:1) or text...">
+          <select id="bible-book-filter" class="bible-filter-select" title="Filter by Testament or Book">
+            <option value="all">All Books (66)</option>
+            <option value="ot">Old Testament (1–39)</option>
+            <option value="nt">New Testament (40–66)</option>
+          </select>
+          <select id="bible-card-view-mode" class="bible-filter-select" title="Inline card diff display style">
+            <option value="inline">Inline Diff</option>
+            <option value="stacked">A / B Stacked</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- Toolbar Row 2: Change-Type Grouping Chips + Noise Ignore Toggles -->
+      <div class="bible-controls-strip" id="bible-controls-strip" style="display: none;">
+        <div class="filter-chips-row bible-group-chips" id="bible-group-chips" role="group" aria-label="Change Type Groups"></div>
+        <div class="bible-ignore-toggles" id="bible-ignore-toggles">
+          <label class="bible-toggle-label" title="Hide verses that differ only in spaces or word-joining">
+            <input type="checkbox" id="toggle-ignore-spaces">
+            <span>Ignore Spaces</span>
+          </label>
+          <label class="bible-toggle-label" title="Hide verses that differ only in punctuation marks">
+            <input type="checkbox" id="toggle-ignore-punct">
+            <span>Ignore Punct</span>
+          </label>
+          <label class="bible-toggle-label" title="Hide verses that differ only in Tamil sandhi (க்/ச்/த்/ப்), இராஜா/ராஜா, or ெள/ௌ">
+            <input type="checkbox" id="toggle-ignore-sandhi">
+            <span>Ignore Sandhi/இராஜா</span>
+          </label>
+          <label class="bible-toggle-label" title="Hide verses that differ only in போகும்/போம் or பொழு/போ (e.g. இப்பொழுதும்/இப்போதும்)">
+            <input type="checkbox" id="toggle-ignore-pom">
+            <span>Ignore போம்/போ</span>
+          </label>
+        </div>
+      </div>
+
+      <!-- Bulk Edit Action Bar (Visible whenever Git Local is loaded in Slot A or B) -->
+      <div class="git-bulk-bar" id="git-bulk-bar" style="display: none;">
+        <div class="git-bulk-left">
+          <label class="bible-toggle-label" title="Select all modified verses on this page">
+            <input type="checkbox" id="toggle-select-page">
+            <span>Select Page</span>
+          </label>
+          <span class="git-slot-pill" id="git-slot-pill">Git Local active</span>
+          <span class="git-selected-count" id="git-selected-count">0 selected</span>
+        </div>
+        <div class="git-bulk-right">
+          <button type="button" id="btn-clear-selection" class="btn-cleaner-nav" style="font-size: 11px; padding: 4px 10px;" disabled>Clear</button>
+          <button type="button" id="btn-bulk-apply" class="btn-apply-primary" disabled>✓ Apply Selected → Git Local</button>
+        </div>
+      </div>
+
+      <!-- Top Changed Books Quick Strip -->
+      <div class="bible-books-heatmap" id="bible-books-heatmap" style="display: none;"></div>
+
+      <!-- Main Results List -->
+      <div class="comparer-list-container" id="comparer-list-container"></div>
+
+      <!-- Footer -->
+      <footer class="comparer-footer bible-footer">
+        <div class="bible-footer-left">
+          <div id="comparer-footer-info" style="font-size: 12px; color: #94a3b8;">Ready</div>
+          <label class="bible-page-size-wrap" for="bible-page-size" title="Verses displayed per page">
+            <span>Per page:</span>
+            <select id="bible-page-size" class="bible-page-size-select">
+              <option value="20">20</option>
+              <option value="40" selected>40</option>
+              <option value="100">100</option>
+              <option value="250">250</option>
+              <option value="500">500</option>
+            </select>
+          </label>
+        </div>
+        <div id="comparer-footer-pagination"></div>
+      </footer>
+    </main>
+  </div>
+
+  <!-- Verse Diff Inspector & Manual Editor Modal -->
+  <div class="comparer-modal-overlay" id="diff-modal-overlay" style="display: none;">
+    <div class="comparer-modal-window bible-modal-window">
+      <div class="modal-header-bar">
+        <div style="display: flex; align-items: center; gap: 8px; min-width: 0; flex: 1;">
+          <button type="button" id="btn-return-diff-modal" class="btn-cleaner-nav" style="font-size: 11px; padding: 4px 10px;" title="Return to list (Esc)">&larr; <span class="nav-btn-text">Return</span></button>
+          <h3 id="diff-modal-title" style="margin: 0; font-size: 15px; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">Verse Diff Inspector</h3>
+          <div id="diff-modal-badges" style="display: flex; gap: 5px; flex-wrap: wrap;"></div>
+        </div>
+        <div style="display: flex; align-items: center; gap: 6px; flex-shrink: 0;">
+          <button type="button" id="btn-modal-granularity" class="btn-cleaner-nav" style="font-size: 11px; padding: 4px 8px;" title="Switch between Word+Char highlight and Pure Character diff">🔤 Word+Char</button>
+          <button type="button" id="btn-modal-layout" class="btn-cleaner-nav" style="font-size: 11px; padding: 4px 8px;" title="Switch Side-by-Side / Unified view">◫ Side-by-Side</button>
+          <button type="button" id="btn-diff-modal-prev" class="btn-cleaner-nav" style="font-size: 11px; padding: 4px 8px;" title="Previous Verse (Arrow Left)">&larr; Prev</button>
+          <button type="button" id="btn-diff-modal-next" class="btn-cleaner-nav" style="font-size: 11px; padding: 4px 8px;" title="Next Verse (Arrow Right)">Next &rarr;</button>
+          <button type="button" id="btn-close-diff-modal" class="cleaner-close-btn" style="margin-left: 4px;" title="Close dialog (Esc)">&times;</button>
+        </div>
+      </div>
+      <div class="modal-metadata-strip" id="diff-modal-metastrip"></div>
+      <div class="modal-diff-body bible-modal-body" id="diff-modal-body"></div>
+      <div class="diff-modal-footer">
+        <button type="button" id="btn-bottom-return-diff" class="btn-cleaner-nav" style="font-size: 12px; padding: 4px 12px;">&larr; Return to Verses List</button>
+        <span style="font-size: 11px; color: #94a3b8;">Use <kbd>&larr;</kbd> <kbd>&rarr;</kbd> to navigate • <kbd>ESC</kbd> to close</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Git Local Repo Setup Modal (First-Time Clone URL Prompt) -->
+  <div class="comparer-modal-overlay" id="repo-setup-overlay" style="display: none;">
+    <div class="comparer-modal-window compact-modal-window">
+      <div class="modal-header-bar">
+        <h3 style="margin: 0; font-size: 15px; color: #fff;">📂 Connect Git Local Repository</h3>
+        <button type="button" id="btn-close-repo-setup" class="cleaner-close-btn" title="Close">&times;</button>
+      </div>
+      <form id="form-repo-setup" class="modal-form-body">
+        <p class="modal-helper-text">
+          The server will shallow-clone this GitHub repository into temporary storage (<code>tools/comparer/.tmp-repo</code>) so you can compare and edit verses safely before committing back to <code>main</code>.
+        </p>
+        <label class="form-field">
+          <span>GitHub Repository URL (HTTPS)</span>
+          <input type="url" id="input-repo-url" required value="https://github.com/yesuraj130/TamilBible-OVR-2012.git" placeholder="https://github.com/owner/repo.git">
+        </label>
+        <div class="modal-form-actions">
+          <button type="button" id="btn-cancel-repo-setup" class="btn-cleaner-nav">Cancel</button>
+          <button type="submit" id="btn-confirm-repo-setup" class="btn-apply-primary">Clone &amp; Load Git Local</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Apply to Git Local Confirmation Modal (Single & Bulk) -->
+  <div class="comparer-modal-overlay" id="confirm-apply-overlay" style="display: none;">
+    <div class="comparer-modal-window medium-modal-window">
+      <div class="modal-header-bar">
+        <h3 id="confirm-apply-title" style="margin: 0; font-size: 15px; color: #fff;">Confirm Update to Git Local</h3>
+        <button type="button" id="btn-close-confirm-apply" class="cleaner-close-btn" title="Close">&times;</button>
+      </div>
+      <div class="modal-form-body">
+        <p id="confirm-apply-desc" class="modal-helper-text"></p>
+        <div id="confirm-apply-list" class="confirm-diff-list"></div>
+        <div class="modal-form-actions">
+          <button type="button" id="btn-cancel-confirm-apply" class="btn-cleaner-nav">Cancel</button>
+          <button type="button" id="btn-submit-confirm-apply" class="btn-apply-primary">✓ Save to Git Local</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Pre-Commit Diff Review & GitHub Push Modal -->
+  <div class="comparer-modal-overlay" id="commit-modal-overlay" style="display: none;">
+    <div class="comparer-modal-window bible-modal-window">
+      <div class="modal-header-bar">
+        <div style="display: flex; align-items: center; gap: 10px; min-width: 0;">
+          <h3 style="margin: 0; font-size: 15px; color: #fff;">🚀 Review Changes &amp; Push to GitHub main</h3>
+          <span id="commit-summary-pill" class="bible-similarity-badge">Checking...</span>
+        </div>
+        <button type="button" id="btn-close-commit-modal" class="cleaner-close-btn" title="Close">&times;</button>
+      </div>
+      <div class="modal-diff-body bible-modal-body" id="commit-modal-body">
+        <!-- Remote sync & encoding status cards -->
+        <div id="commit-checks-strip" class="commit-checks-strip"></div>
+        <!-- Verse-by-verse diffs to be committed -->
+        <div id="commit-diff-preview" class="commit-diff-preview"></div>
+        <!-- Commit form -->
+        <form id="form-commit-push" class="commit-form-panel">
+          <div class="commit-form-grid">
+            <label class="form-field">
+              <span>Target Repository URL</span>
+              <input type="url" id="commit-repo-url" required placeholder="https://github.com/yesuraj130/TamilBible-OVR-2012.git">
+            </label>
+            <label class="form-field">
+              <span>GitHub Personal Access Token (PAT with Contents write)</span>
+              <div class="token-input-row">
+                <input type="password" id="commit-auth-token" autocomplete="off" placeholder="ghp_... or github_pat_...">
+                <button type="button" id="btn-clear-token" class="btn-cleaner-nav" style="display: none; white-space: nowrap;">Clear Token</button>
+              </div>
+              <small id="token-status-hint" class="field-hint">Stored securely in an HttpOnly; Secure; SameSite=Strict cookie (never written to disk).</small>
+            </label>
+          </div>
+          <label class="form-field">
+            <span>Commit Message</span>
+            <textarea id="commit-message" rows="2" required placeholder="e.g. Update Matthew 5 verses to match 2012 BSI OV print edition"></textarea>
+          </label>
+          <div class="commit-form-footer">
+            <label class="bible-toggle-label">
+              <input type="checkbox" id="toggle-remember-token" checked>
+              <span>Remember token in secure HttpOnly cookie (8h)</span>
+            </label>
+            <div style="display: flex; gap: 8px;">
+              <button type="button" id="btn-cancel-commit" class="btn-cleaner-nav">Cancel</button>
+              <button type="submit" id="btn-confirm-push" class="btn-apply-primary">🚀 Commit &amp; Push to main</button>
+            </div>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- Clones Reset / Refetch Management Modal -->
+  <div class="comparer-modal-overlay" id="reset-modal-overlay" style="display: none;">
+    <div class="comparer-modal-window compact-modal-window">
+      <div class="modal-header-bar">
+        <h3 style="margin: 0; font-size: 15px; color: #fff;">🔄 Temporary Clones &amp; Reset</h3>
+        <button type="button" id="btn-close-reset-modal" class="cleaner-close-btn" title="Close">&times;</button>
+      </div>
+      <div class="modal-form-body">
+        <div class="clone-status-card">
+          <div class="clone-card-head">
+            <strong>Git Local (<code>.tmp-repo</code>)</strong>
+            <span id="reset-git-local-status" class="clone-status-pill">Not cloned</span>
+          </div>
+          <p class="modal-helper-text" id="reset-git-local-detail">Temporary working copy of TamilBible-OVR-2012.</p>
+          <div class="clone-card-actions">
+            <button type="button" id="btn-discard-local-edits" class="btn-cleaner-nav">↩ Discard Local Edits</button>
+            <button type="button" id="btn-reset-git-local" class="btn-danger-outline">🔄 Reset &amp; Re-clone</button>
+          </div>
+        </div>
+        <div class="clone-status-card">
+          <div class="clone-card-head">
+            <strong>VerseViewServer (<code>.tmp-vvserver</code>)</strong>
+            <span id="reset-vvserver-status" class="clone-status-pill">Not cloned</span>
+          </div>
+          <p class="modal-helper-text">Reference Bible SQLite databases from <code>yesuraj130/VerseViewServer</code>.</p>
+          <div class="clone-card-actions">
+            <button type="button" id="btn-reset-vvserver" class="btn-cleaner-nav">🔄 Refetch / Re-clone VerseViewServer</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="/comparer.js"></script>
+</body>
+</html>

@@ -1,0 +1,1560 @@
+/* ==========================================================================
+   TamilBible-OVR-2012 — Bible DB Comparer & Git Editor
+   Matches VerseViewServer dark utility design system
+   ========================================================================== */
+
+:root {
+  --comp-bg: #080d18;
+  --comp-surface: #0f172a;
+  --comp-surface-2: #141f36;
+  --comp-surface-hover: #172542;
+  --comp-border: #24334a;
+  --comp-border-subtle: #1a263b;
+  --comp-text: #f1f5f9;
+  --comp-muted: #94a3b8;
+  --comp-accent: #38bdf8;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  min-height: 100vh;
+  background: var(--comp-bg);
+  color: var(--comp-text);
+  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans Tamil", sans-serif;
+  overflow-x: hidden;
+  overflow-y: auto;
+}
+
+code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  background: rgba(15, 23, 42, 0.8);
+  padding: 1px 5px;
+  border-radius: 4px;
+  font-size: 0.92em;
+  color: #7dd3fc;
+}
+
+kbd {
+  background: #1e293b;
+  padding: 2px 5px;
+  border-radius: 3px;
+  border: 1px solid #334155;
+  font-size: 11px;
+}
+
+.comparer-container {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  width: 100%;
+}
+
+/* Header */
+.comparer-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 16px;
+  background: #0b1222;
+  border-bottom: 1px solid var(--comp-border);
+  flex-wrap: wrap;
+}
+
+.comparer-header-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.comparer-icon-box {
+  width: 34px;
+  height: 34px;
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 18px;
+  flex-shrink: 0;
+}
+
+.bible-icon-box {
+  background: linear-gradient(135deg, #0ea5e9, #10b981);
+  box-shadow: 0 2px 8px rgba(14, 165, 233, 0.35);
+}
+
+.comparer-header-titles {
+  min-width: 0;
+}
+
+.comparer-title {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 700;
+  color: #ffffff;
+  line-height: 1.2;
+}
+
+.comparer-subtitle {
+  margin: 2px 0 0;
+  font-size: 11px;
+  color: var(--comp-muted);
+}
+
+.comparer-header-nav {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.btn-cleaner-nav {
+  background: #162238;
+  color: #e2e8f0;
+  border: 1px solid #2b3d5c;
+  border-radius: 6px;
+  padding: 5px 10px;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  text-decoration: none;
+  transition: all 0.14s ease;
+}
+
+.btn-cleaner-nav:hover:not(:disabled) {
+  border-color: #38bdf8;
+  background: #1d2d4a;
+  color: #ffffff;
+}
+
+.btn-cleaner-nav:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.btn-git-commit {
+  background: linear-gradient(135deg, #0f766e, #0284c7);
+  border-color: rgba(56, 189, 248, 0.5);
+  color: #ffffff;
+}
+
+.btn-git-commit:hover:not(:disabled) {
+  filter: brightness(1.08);
+  border-color: #7dd3fc;
+}
+
+.git-dirty-badge {
+  background: #f59e0b;
+  color: #0f172a;
+  font-size: 10px;
+  font-weight: 800;
+  padding: 1px 6px;
+  border-radius: 999px;
+}
+
+/* Recovery Banner */
+.recovery-banner {
+  background: rgba(245, 158, 11, 0.16);
+  border-bottom: 1px solid rgba(245, 158, 11, 0.45);
+  color: #fde68a;
+  padding: 8px 16px;
+  font-size: 13px;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+/* Database A & B Strip */
+.db-upload-strip {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  gap: 10px;
+  align-items: center;
+  padding: 10px 16px;
+  background: #0c1426;
+  border-bottom: 1px solid var(--comp-border);
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+
+.db-dropzone-card {
+  background: #111c33;
+  border: 1.5px dashed #334155;
+  border-radius: 8px;
+  padding: 8px 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  min-height: 46px;
+  min-width: 260px;
+}
+
+.db-dropzone-card:hover,
+.db-dropzone-card.drag-over {
+  border-color: #38bdf8;
+  background: #192742;
+}
+
+.db-dropzone-card.loaded {
+  border-style: solid;
+  border-color: #0284c7;
+  background: rgba(2, 132, 199, 0.08);
+}
+
+.db-dropzone-card.loaded-b {
+  border-style: solid;
+  border-color: #8b5cf6;
+  background: rgba(139, 92, 246, 0.08);
+}
+
+.db-dropzone-card.loaded-git {
+  border-style: solid;
+  border-color: #10b981;
+  background: rgba(16, 185, 129, 0.1);
+}
+
+.db-card-info {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+}
+
+.db-card-text {
+  min-width: 0;
+}
+
+.db-badge-icon {
+  width: 26px;
+  height: 26px;
+  border-radius: 6px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  font-weight: 800;
+  flex-shrink: 0;
+}
+
+.db-badge-a {
+  background: rgba(2, 132, 199, 0.25);
+  color: #38bdf8;
+  border: 1px solid rgba(2, 132, 199, 0.45);
+}
+
+.db-badge-b {
+  background: rgba(139, 92, 246, 0.25);
+  color: #c084fc;
+  border: 1px solid rgba(139, 92, 246, 0.45);
+}
+
+.db-meta-title {
+  font-size: 12px;
+  font-weight: 700;
+  color: #ffffff;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.db-meta-sub {
+  font-size: 11px;
+  color: var(--comp-muted);
+  margin-top: 2px;
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  white-space: nowrap;
+}
+
+.swap-btn-container {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.btn-swap-dbs {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: #162238;
+  border: 1px solid #334155;
+  color: #e2e8f0;
+  font-size: 15px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.14s ease;
+}
+
+.btn-swap-dbs:hover {
+  border-color: #38bdf8;
+  color: #38bdf8;
+  background: #1e2e4a;
+}
+
+.bible-db-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.bible-server-select {
+  background: #162238;
+  color: #e2e8f0;
+  border: 1px solid #334155;
+  border-radius: 5px;
+  padding: 5px 8px;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  max-width: 215px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  outline: none;
+}
+
+.bible-server-select:hover,
+.bible-server-select:focus {
+  border-color: #38bdf8;
+  background: #1e2e4a;
+}
+
+/* Loading Progress Banner */
+.bible-loading-banner {
+  background: #0c172b;
+  border-bottom: 1px solid #1e3a5f;
+  padding: 8px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.bible-load-row {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.bible-load-row-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 12px;
+  color: #e2e8f0;
+}
+
+.bible-load-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 600;
+}
+
+.bible-load-pct {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 11px;
+  color: #38bdf8;
+  font-weight: 700;
+}
+
+.bible-spinner {
+  width: 13px;
+  height: 13px;
+  border: 2px solid rgba(56, 189, 248, 0.28);
+  border-top-color: #38bdf8;
+  border-radius: 50%;
+  display: inline-block;
+  animation: bibleSpin 0.75s linear infinite;
+  flex-shrink: 0;
+}
+
+@keyframes bibleSpin {
+  to { transform: rotate(360deg); }
+}
+
+.bible-progress-track {
+  width: 100%;
+  height: 6px;
+  background: #17253d;
+  border-radius: 999px;
+  overflow: hidden;
+  position: relative;
+}
+
+.bible-progress-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #0284c7, #38bdf8, #10b981);
+  border-radius: 999px;
+  transition: width 0.12s linear;
+}
+
+.bible-progress-fill.indeterminate {
+  width: 38% !important;
+  position: absolute;
+  left: -38%;
+  animation: bibleIndeterminate 1.15s ease-in-out infinite;
+}
+
+@keyframes bibleIndeterminate {
+  0% { left: -38%; }
+  100% { left: 100%; }
+}
+
+/* Summary Tabs */
+.comparer-summary-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(120px, 1fr));
+  gap: 8px;
+  padding: 8px 16px;
+  background: #0a1020;
+  border-bottom: 1px solid var(--comp-border);
+  overflow-x: auto;
+}
+
+.summary-tab-card {
+  background: #111c33;
+  border: 1px solid #24334a;
+  border-radius: 7px;
+  padding: 7px 10px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  color: #e2e8f0;
+  cursor: pointer;
+  transition: all 0.14s ease;
+}
+
+.summary-tab-card:hover {
+  border-color: #475569;
+  background: #162340;
+}
+
+.summary-tab-card.active {
+  border-color: #38bdf8;
+  background: rgba(56, 189, 248, 0.14);
+}
+
+.summary-tab-left {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.summary-tab-count {
+  font-size: 13px;
+  font-weight: 800;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+/* Workspace & Toolbar */
+.comparer-workspace {
+  display: flex;
+  flex-direction: column;
+  flex: 1 0 auto;
+}
+
+.comparer-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 16px;
+  background: #0d1527;
+  border-bottom: 1px solid var(--comp-border-subtle);
+  flex-wrap: wrap;
+}
+
+.comparer-toolbar-info h2 {
+  margin: 0;
+  font-size: 15px;
+  color: #ffffff;
+}
+
+#comparer-workspace-subtitle {
+  font-size: 12px;
+  color: var(--comp-muted);
+  margin-top: 2px;
+}
+
+.bible-toolbar-title-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.bible-similarity-badge {
+  font-size: 11px;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 4px;
+  background: rgba(14, 165, 233, 0.16);
+  color: #38bdf8;
+  border: 1px solid rgba(56, 189, 248, 0.35);
+}
+
+.bible-toolbar-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.comparer-search-input,
+.bible-filter-select {
+  background: #0f172a;
+  color: #e2e8f0;
+  border: 1px solid var(--comp-border);
+  border-radius: 6px;
+  padding: 6px 10px;
+  font-size: 12px;
+  outline: none;
+}
+
+.comparer-search-input {
+  min-width: 210px;
+}
+
+.bible-filter-select {
+  cursor: pointer;
+  max-width: 210px;
+}
+
+.comparer-search-input:focus,
+.bible-filter-select:focus {
+  border-color: #38bdf8;
+}
+
+/* Change-Type Grouping Bar + Ignore Toggles */
+.bible-controls-strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 7px 16px;
+  background: #0c1426;
+  border-bottom: 1px solid var(--comp-border-subtle);
+  flex-wrap: wrap;
+}
+
+.bible-group-chips {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.bible-group-chip {
+  background: #131f36;
+  color: #cbd5e1;
+  border: 1px solid #293852;
+  border-radius: 6px;
+  padding: 4px 9px;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  transition: all 0.14s ease;
+}
+
+.bible-group-chip:hover {
+  border-color: #475569;
+  background: #1b2a47;
+}
+
+.bible-group-chip.active {
+  background: rgba(56, 189, 248, 0.18);
+  border-color: #38bdf8;
+  color: #ffffff;
+}
+
+.bible-group-chip .chip-count {
+  font-size: 10px;
+  font-weight: 700;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: rgba(15, 23, 42, 0.75);
+  color: #94a3b8;
+}
+
+.bible-group-chip.active .chip-count {
+  background: rgba(14, 165, 233, 0.35);
+  color: #e0f2fe;
+}
+
+.bible-group-chip.cat-truncated.active { background: rgba(239, 68, 68, 0.2); border-color: #f87171; }
+.bible-group-chip.cat-entities.active { background: rgba(168, 85, 247, 0.2); border-color: #c084fc; }
+.bible-group-chip.cat-wording.active { background: rgba(245, 158, 11, 0.2); border-color: #fbbf24; }
+.bible-group-chip.cat-typo.active { background: rgba(249, 115, 22, 0.2); border-color: #fb923c; }
+.bible-group-chip.cat-sandhi.active { background: rgba(20, 184, 166, 0.2); border-color: #2dd4bf; }
+.bible-group-chip.cat-spacing.active { background: rgba(100, 116, 139, 0.28); border-color: #94a3b8; }
+
+.bible-ignore-toggles {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.bible-toggle-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11px;
+  color: #cbd5e1;
+  cursor: pointer;
+  user-select: none;
+  padding: 3px 7px;
+  border-radius: 5px;
+  background: #111b30;
+  border: 1px solid #22304a;
+}
+
+.bible-toggle-label:hover {
+  border-color: #38bdf8;
+}
+
+.bible-toggle-label input[type="checkbox"] {
+  accent-color: #38bdf8;
+  margin: 0;
+  cursor: pointer;
+}
+
+/* Bulk Edit Action Bar */
+.git-bulk-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 7px 16px;
+  background: rgba(16, 185, 129, 0.08);
+  border-bottom: 1px solid rgba(16, 185, 129, 0.28);
+  flex-wrap: wrap;
+}
+
+.git-bulk-left,
+.git-bulk-right {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.git-slot-pill {
+  font-size: 11px;
+  font-weight: 700;
+  color: #6ee7b7;
+  background: rgba(16, 185, 129, 0.18);
+  border: 1px solid rgba(16, 185, 129, 0.35);
+  padding: 2px 8px;
+  border-radius: 4px;
+}
+
+.git-selected-count {
+  font-size: 12px;
+  color: #cbd5e1;
+  font-weight: 600;
+}
+
+.btn-apply-primary {
+  background: linear-gradient(135deg, #059669, #0284c7);
+  color: #ffffff;
+  border: none;
+  border-radius: 6px;
+  padding: 6px 12px;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  transition: opacity 0.14s ease, transform 0.12s ease;
+}
+
+.btn-apply-primary:hover:not(:disabled) {
+  opacity: 0.94;
+}
+
+.btn-apply-primary:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.btn-danger-outline {
+  background: rgba(239, 68, 68, 0.14);
+  color: #fca5a5;
+  border: 1px solid rgba(239, 68, 68, 0.45);
+  border-radius: 6px;
+  padding: 6px 12px;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.btn-danger-outline:hover:not(:disabled) {
+  background: rgba(239, 68, 68, 0.25);
+  color: #ffffff;
+}
+
+/* Top Changed Books Heatmap */
+.bible-books-heatmap {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 16px;
+  background: #0a1020;
+  border-bottom: 1px solid var(--comp-border-subtle);
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+
+.heatmap-label {
+  font-size: 11px;
+  color: #64748b;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.heatmap-book-btn {
+  background: #121c30;
+  color: #cbd5e1;
+  border: 1px solid #24334a;
+  border-radius: 5px;
+  padding: 3px 8px;
+  font-size: 11px;
+  white-space: nowrap;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.heatmap-book-btn:hover {
+  border-color: #38bdf8;
+  color: #ffffff;
+}
+
+.heatmap-book-btn.active {
+  background: rgba(56, 189, 248, 0.2);
+  border-color: #38bdf8;
+  color: #ffffff;
+}
+
+.heatmap-book-count {
+  font-weight: 700;
+  color: #fbbf24;
+  font-size: 10px;
+}
+
+/* Results List */
+.comparer-list-container {
+  padding: 12px 16px;
+  flex: 1 0 auto;
+}
+
+.bible-verse-card {
+  background: #0f172a;
+  border: 1px solid var(--comp-border);
+  border-left: 3px solid #38bdf8;
+  border-radius: 7px;
+  padding: 10px 14px;
+  margin-bottom: 8px;
+  cursor: pointer;
+  transition: border-color 0.14s ease, background 0.14s ease;
+}
+
+.bible-verse-card:hover {
+  background: var(--comp-surface-hover);
+  border-color: #38bdf8;
+}
+
+.bible-verse-card.selected-for-bulk {
+  background: rgba(16, 185, 129, 0.09);
+  border-color: #10b981;
+}
+
+.bible-verse-card.status-added { border-left-color: #10b981; }
+.bible-verse-card.status-removed { border-left-color: #ef4444; }
+.bible-verse-card.status-unchanged { border-left-color: #475569; }
+.bible-verse-card.cat-truncated { border-left-color: #ef4444; }
+.bible-verse-card.cat-entities { border-left-color: #a855f7; }
+.bible-verse-card.cat-wording { border-left-color: #f59e0b; }
+.bible-verse-card.cat-typo { border-left-color: #f97316; }
+.bible-verse-card.cat-sandhi { border-left-color: #14b8a6; }
+.bible-verse-card.cat-spacing { border-left-color: #64748b; }
+
+.bible-verse-card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 6px;
+  flex-wrap: wrap;
+}
+
+.bible-verse-ref-wrap {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.verse-select-checkbox {
+  width: 15px;
+  height: 15px;
+  accent-color: #10b981;
+  cursor: pointer;
+}
+
+.bible-verse-ref {
+  font-size: 13px;
+  font-weight: 700;
+  color: #38bdf8;
+}
+
+.bible-verse-ref-sub {
+  font-size: 11px;
+  color: #64748b;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+.bible-verse-badges {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+
+.bible-cat-badge {
+  font-size: 10px;
+  font-weight: 700;
+  padding: 2px 6px;
+  border-radius: 4px;
+  letter-spacing: 0.02em;
+}
+
+.badge-truncated { background: rgba(239, 68, 68, 0.18); color: #fca5a5; border: 1px solid rgba(239, 68, 68, 0.35); }
+.badge-entities { background: rgba(168, 85, 247, 0.18); color: #d8b4fe; border: 1px solid rgba(168, 85, 247, 0.35); }
+.badge-wording { background: rgba(245, 158, 11, 0.18); color: #fcd34d; border: 1px solid rgba(245, 158, 11, 0.35); }
+.badge-typo { background: rgba(249, 115, 22, 0.18); color: #fdba74; border: 1px solid rgba(249, 115, 22, 0.35); }
+.badge-sandhi { background: rgba(20, 184, 166, 0.18); color: #5eead4; border: 1px solid rgba(20, 184, 166, 0.35); }
+.badge-spacing { background: rgba(100, 116, 139, 0.22); color: #cbd5e1; border: 1px solid rgba(148, 163, 184, 0.3); }
+.badge-added { background: rgba(16, 185, 129, 0.18); color: #6ee7b7; border: 1px solid rgba(16, 185, 129, 0.35); }
+.badge-removed { background: rgba(239, 68, 68, 0.18); color: #fca5a5; border: 1px solid rgba(239, 68, 68, 0.35); }
+.badge-unchanged { background: rgba(100, 116, 139, 0.18); color: #94a3b8; border: 1px solid rgba(100, 116, 139, 0.3); }
+.badge-delta { background: #0f172a; color: #94a3b8; border: 1px solid #293852; font-family: ui-monospace, monospace; }
+.badge-edited { background: rgba(16, 185, 129, 0.25); color: #6ee7b7; border: 1px solid rgba(16, 185, 129, 0.5); }
+
+.btn-card-action {
+  background: #162238;
+  color: #e2e8f0;
+  border: 1px solid #334155;
+  border-radius: 4px;
+  padding: 2px 8px;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.btn-card-action:hover {
+  border-color: #38bdf8;
+  color: #ffffff;
+}
+
+.btn-card-copy {
+  background: rgba(16, 185, 129, 0.18);
+  color: #6ee7b7;
+  border-color: rgba(16, 185, 129, 0.45);
+}
+
+.btn-card-copy:hover {
+  background: rgba(16, 185, 129, 0.32);
+  border-color: #34d399;
+}
+
+/* Diff Typography */
+.bible-diff-inline {
+  font-size: 14px;
+  line-height: 1.68;
+  color: #e2e8f0;
+  word-break: break-word;
+}
+
+.bible-diff-stacked {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.bible-stacked-row {
+  display: grid;
+  grid-template-columns: 28px 1fr;
+  gap: 8px;
+  align-items: baseline;
+  padding: 5px 8px;
+  border-radius: 5px;
+  font-size: 14px;
+  line-height: 1.65;
+}
+
+.bible-stacked-row.row-a {
+  background: rgba(239, 68, 68, 0.08);
+  border: 1px solid rgba(239, 68, 68, 0.18);
+}
+
+.bible-stacked-row.row-b {
+  background: rgba(16, 185, 129, 0.08);
+  border: 1px solid rgba(16, 185, 129, 0.18);
+}
+
+.bible-row-tag {
+  font-size: 10px;
+  font-weight: 800;
+  text-align: center;
+  padding: 1px 4px;
+  border-radius: 3px;
+}
+
+.row-a .bible-row-tag { background: rgba(2, 132, 199, 0.3); color: #7dd3fc; }
+.row-b .bible-row-tag { background: rgba(139, 92, 246, 0.35); color: #ddd6fe; }
+
+.diff-del {
+  background: rgba(239, 68, 68, 0.28);
+  color: #fecaca;
+  text-decoration: line-through;
+  text-decoration-color: rgba(248, 113, 113, 0.85);
+  padding: 0 2px;
+  border-radius: 3px;
+}
+
+.diff-add {
+  background: rgba(16, 185, 129, 0.28);
+  color: #a7f3d0;
+  padding: 0 2px;
+  border-radius: 3px;
+}
+
+.diff-char-del {
+  background: rgba(239, 68, 68, 0.55);
+  color: #ffffff;
+  border-radius: 2px;
+  padding: 0 1px;
+}
+
+.diff-char-add {
+  background: rgba(16, 185, 129, 0.55);
+  color: #ffffff;
+  border-radius: 2px;
+  padding: 0 1px;
+}
+
+.diff-space-del {
+  display: inline-block;
+  min-width: 0.48em;
+  background: rgba(239, 68, 68, 0.62);
+  border-bottom: 2px solid #f87171;
+  border-radius: 2px;
+  margin: 0 1px;
+}
+
+.diff-space-add {
+  display: inline-block;
+  min-width: 0.48em;
+  background: rgba(16, 185, 129, 0.62);
+  border-bottom: 2px solid #34d399;
+  border-radius: 2px;
+  margin: 0 1px;
+}
+
+/* Empty State */
+.bible-empty-state {
+  text-align: center;
+  padding: 44px 20px;
+  color: #94a3b8;
+  max-width: 600px;
+  margin: 0 auto;
+}
+
+.bible-empty-state h3 {
+  color: #f8fafc;
+  margin: 10px 0 6px;
+  font-size: 16px;
+}
+
+.bible-empty-state p {
+  font-size: 13px;
+  line-height: 1.55;
+  margin: 0 0 16px;
+}
+
+.quick-actions-row {
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.btn-quick-pair {
+  background: linear-gradient(135deg, #0284c7, #0d9488);
+  color: #ffffff;
+  border: none;
+  border-radius: 7px;
+  padding: 9px 16px;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  box-shadow: 0 4px 14px rgba(2, 132, 199, 0.35);
+}
+
+.btn-quick-pair:hover {
+  opacity: 0.94;
+}
+
+/* Footer & Pagination */
+.comparer-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 16px;
+  position: sticky;
+  bottom: 0;
+  z-index: 20;
+  background: #080d18;
+  border-top: 1px solid var(--comp-border);
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.bible-footer-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.bible-page-size-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: #94a3b8;
+}
+
+.bible-page-size-select {
+  background: #162238;
+  color: #e2e8f0;
+  border: 1px solid #334155;
+  border-radius: 5px;
+  padding: 3px 7px;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.bible-page-bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.bible-page-btn {
+  background: #162238;
+  color: #e2e8f0;
+  border: 1px solid #334155;
+  border-radius: 5px;
+  padding: 4px 10px;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.bible-page-btn:hover:not(:disabled) {
+  border-color: #38bdf8;
+}
+
+.bible-page-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+/* Modals */
+.comparer-modal-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  background: rgba(2, 6, 23, 0.78);
+  backdrop-filter: blur(4px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+
+.comparer-modal-window {
+  background: #0f172a;
+  border: 1px solid #2b3d5c;
+  border-radius: 10px;
+  width: 100%;
+  max-width: 1040px;
+  max-height: 92vh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65);
+}
+
+.compact-modal-window {
+  max-width: 560px;
+}
+
+.medium-modal-window {
+  max-width: 780px;
+}
+
+.modal-header-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 14px;
+  background: #0b1222;
+  border-bottom: 1px solid var(--comp-border);
+  flex-shrink: 0;
+}
+
+.cleaner-close-btn {
+  background: transparent;
+  color: #94a3b8;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  width: 28px;
+  height: 28px;
+  font-size: 20px;
+  line-height: 1;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.cleaner-close-btn:hover {
+  color: #ffffff;
+  background: rgba(239, 68, 68, 0.2);
+  border-color: rgba(239, 68, 68, 0.4);
+}
+
+.modal-metadata-strip {
+  padding: 6px 14px;
+  background: #0a1020;
+  border-bottom: 1px solid var(--comp-border-subtle);
+  font-size: 11px;
+  color: #94a3b8;
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.bible-modal-body {
+  padding: 16px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.bible-modal-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.bible-modal-pane {
+  background: #0d1527;
+  border: 1px solid var(--comp-border);
+  border-radius: 8px;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+.bible-modal-pane-header {
+  padding: 7px 12px;
+  background: #132038;
+  border-bottom: 1px solid var(--comp-border);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.bible-modal-pane-text {
+  padding: 14px;
+  font-size: 16px;
+  line-height: 1.75;
+  color: #f1f5f9;
+  word-break: break-word;
+}
+
+/* Manual Edit Panel inside Diff Modal */
+.git-editor-panel {
+  background: #0c172b;
+  border: 1px solid rgba(16, 185, 129, 0.4);
+  border-radius: 8px;
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.git-editor-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.git-editor-textarea {
+  width: 100%;
+  background: #080d18;
+  color: #f8fafc;
+  border: 1px solid #334155;
+  border-radius: 6px;
+  padding: 10px 12px;
+  font-size: 15px;
+  line-height: 1.6;
+  font-family: inherit;
+  resize: vertical;
+  outline: none;
+}
+
+.git-editor-textarea:focus {
+  border-color: #10b981;
+}
+
+.git-editor-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.bible-context-section {
+  background: #0b1222;
+  border: 1px solid var(--comp-border-subtle);
+  border-radius: 8px;
+  padding: 10px 12px;
+}
+
+.bible-context-title {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: #64748b;
+  margin-bottom: 8px;
+}
+
+.bible-context-row {
+  display: grid;
+  grid-template-columns: 58px 1fr 1fr;
+  gap: 10px;
+  padding: 6px 0;
+  border-top: 1px solid rgba(36, 51, 74, 0.5);
+  font-size: 12px;
+  line-height: 1.5;
+  color: #94a3b8;
+}
+
+.bible-context-row.ctx-current {
+  color: #e2e8f0;
+  background: rgba(56, 189, 248, 0.06);
+  padding: 6px;
+  border-radius: 5px;
+}
+
+.bible-context-vnum {
+  font-weight: 700;
+  color: #38bdf8;
+  font-family: ui-monospace, monospace;
+}
+
+.diff-modal-footer {
+  padding: 8px 14px;
+  background: #080d18;
+  border-top: 1px solid var(--comp-border);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+/* Forms & Confirm Modals */
+.modal-form-body {
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  overflow-y: auto;
+}
+
+.modal-helper-text {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.55;
+  color: #cbd5e1;
+}
+
+.form-field {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #cbd5e1;
+}
+
+.form-field input,
+.form-field textarea {
+  background: #080d18;
+  color: #f8fafc;
+  border: 1px solid #334155;
+  border-radius: 6px;
+  padding: 8px 10px;
+  font-size: 13px;
+  font-family: inherit;
+  outline: none;
+}
+
+.form-field input:focus,
+.form-field textarea:focus {
+  border-color: #38bdf8;
+}
+
+.field-hint {
+  font-weight: 400;
+  color: #94a3b8;
+  font-size: 11px;
+}
+
+.modal-form-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.confirm-diff-list {
+  max-height: 52vh;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.confirm-diff-item {
+  background: #0b1222;
+  border: 1px solid var(--comp-border);
+  border-radius: 6px;
+  padding: 9px 12px;
+}
+
+.confirm-diff-item-hdr {
+  font-size: 12px;
+  font-weight: 700;
+  color: #38bdf8;
+  margin-bottom: 5px;
+}
+
+/* Commit Modal Specifics */
+.commit-checks-strip {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.status-banner {
+  padding: 9px 12px;
+  border-radius: 7px;
+  font-size: 12px;
+  line-height: 1.5;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.status-banner.ok {
+  background: rgba(16, 185, 129, 0.14);
+  border: 1px solid rgba(16, 185, 129, 0.4);
+  color: #a7f3d0;
+}
+
+.status-banner.warn {
+  background: rgba(245, 158, 11, 0.15);
+  border: 1px solid rgba(245, 158, 11, 0.45);
+  color: #fde68a;
+}
+
+.status-banner.danger {
+  background: rgba(239, 68, 68, 0.16);
+  border: 1px solid rgba(239, 68, 68, 0.45);
+  color: #fecaca;
+}
+
+.commit-diff-preview {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-height: 38vh;
+  overflow-y: auto;
+  padding-right: 4px;
+}
+
+.commit-file-block {
+  background: #0b1222;
+  border: 1px solid var(--comp-border);
+  border-radius: 7px;
+  overflow: hidden;
+}
+
+.commit-file-header {
+  background: #132038;
+  padding: 6px 12px;
+  font-size: 12px;
+  font-weight: 700;
+  color: #e2e8f0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.commit-verse-row {
+  padding: 8px 12px;
+  border-top: 1px solid rgba(36, 51, 74, 0.6);
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.commit-form-panel {
+  background: #0b1222;
+  border: 1px solid var(--comp-border);
+  border-radius: 8px;
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.commit-form-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.token-input-row {
+  display: flex;
+  gap: 6px;
+}
+
+.token-input-row input {
+  flex: 1;
+  min-width: 0;
+}
+
+.commit-form-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+/* Clone Management Cards */
+.clone-status-card {
+  background: #0b1222;
+  border: 1px solid var(--comp-border);
+  border-radius: 8px;
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.clone-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 13px;
+}
+
+.clone-status-pill {
+  font-size: 11px;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #1e293b;
+  color: #94a3b8;
+}
+
+.clone-status-pill.ready {
+  background: rgba(16, 185, 129, 0.2);
+  color: #6ee7b7;
+}
+
+.clone-card-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+@media (max-width: 768px) {
+  .comparer-summary-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  .bible-modal-grid,
+  .commit-form-grid {
+    grid-template-columns: 1fr;
+  }
+  .bible-context-row {
+    grid-template-columns: 44px 1fr;
+  }
+  .bible-context-row .ctx-b {
+    grid-column: 2;
+    border-top: 1px dashed rgba(148, 163, 184, 0.2);
+    padding-top: 4px;
+  }
+}

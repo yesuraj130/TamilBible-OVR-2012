@@ -6,8 +6,8 @@
   "scripts": {
     "dev": "node server.js",
     "start": "node server.js",
-    "build": "node --check server.js",
-    "lint": "node --check server.js",
+    "build": "node --check server.js && node --check tools/comparer/router.js && node --check tools/comparer/gitService.js && node --check tools/comparer/public/comparer.js",
+    "lint": "node --check server.js && node --check tools/comparer/router.js && node --check tools/comparer/gitService.js && node --check tools/comparer/public/comparer.js",
     "build:db": "python3 scripts/build_db.py"
   },
   "engines": {
