@@ -31,6 +31,11 @@ body {
   overflow-y: auto;
 }
 
+body.modal-open {
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+
 code {
   font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   background: rgba(15, 23, 42, 0.8);
@@ -1184,9 +1189,77 @@ kbd {
 .bible-modal-body {
   padding: 16px;
   overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+  flex: 1 1 auto;
+  min-height: 0;
   display: flex;
   flex-direction: column;
   gap: 14px;
+}
+
+/* Prevent flexbox from squishing/clipping panes, editor, or commit form inside scrollable modal bodies */
+.bible-modal-body > *,
+.modal-form-body > * {
+  flex-shrink: 0;
+}
+
+.diff-modal-header {
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.diff-modal-header-top {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  flex: 1 1 260px;
+}
+
+.modal-header-title {
+  margin: 0;
+  font-size: 15px;
+  color: #ffffff;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.diff-modal-badges {
+  display: flex;
+  gap: 5px;
+  flex-wrap: wrap;
+  flex-shrink: 0;
+}
+
+.diff-modal-header-tools {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  flex-shrink: 0;
+}
+
+.diff-modal-header-tools .btn-cleaner-nav {
+  font-size: 11px;
+  padding: 5px 8px;
+}
+
+.diff-modal-nav-pair {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.commit-modal-header-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  flex-wrap: wrap;
 }
 
 .bible-modal-grid {
@@ -1545,10 +1618,189 @@ kbd {
   .comparer-summary-grid {
     grid-template-columns: repeat(2, 1fr);
   }
+
+  /* Full-screen touch-friendly modal sheets on mobile */
+  .comparer-modal-overlay {
+    padding: 0;
+    align-items: stretch;
+  }
+
+  .comparer-modal-window,
+  .compact-modal-window,
+  .medium-modal-window {
+    max-width: 100%;
+    width: 100%;
+    height: 100dvh;
+    max-height: 100dvh;
+    border-radius: 0;
+    border: none;
+  }
+
+  .modal-header-bar {
+    padding: 10px 12px;
+    padding-top: max(10px, env(safe-area-inset-top));
+  }
+
+  .diff-modal-header {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+  }
+
+  .diff-modal-header-top {
+    flex: 0 0 auto;
+    width: 100%;
+  }
+
+  .diff-modal-badges {
+    display: none;
+  }
+
+  .diff-modal-header-tools {
+    width: 100%;
+    justify-content: space-between;
+    gap: 6px;
+  }
+
+  .diff-modal-header-tools .btn-cleaner-nav {
+    min-height: 36px;
+    padding: 6px 10px;
+    font-size: 12px;
+    flex: 1 1 auto;
+    justify-content: center;
+  }
+
+  .diff-modal-nav-pair {
+    flex: 1 1 auto;
+    justify-content: flex-end;
+  }
+
+  .modal-metadata-strip {
+    padding: 6px 12px;
+    gap: 6px 12px;
+    font-size: 11px;
+  }
+
+  .bible-modal-body,
+  .modal-form-body {
+    padding: 12px;
+    gap: 12px;
+    padding-bottom: max(20px, env(safe-area-inset-bottom));
+  }
+
   .bible-modal-grid,
   .commit-form-grid {
     grid-template-columns: 1fr;
+    gap: 10px;
   }
+
+  .bible-modal-pane-text {
+    padding: 10px 12px;
+    font-size: 15px;
+    line-height: 1.65;
+  }
+
+  /* Prevent mobile browser auto-zoom (<16px) and enlarge touch controls in editor & commit form */
+  .git-editor-panel {
+    padding: 10px 12px;
+  }
+
+  .git-editor-textarea,
+  .form-field input,
+  .form-field textarea {
+    font-size: 16px;
+    padding: 10px 12px;
+    min-height: 44px;
+  }
+
+  .git-editor-textarea {
+    min-height: 110px;
+  }
+
+  .git-editor-header {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .git-editor-header .btn-card-action {
+    width: 100%;
+    min-height: 40px;
+    font-size: 13px;
+    text-align: center;
+  }
+
+  .git-editor-actions {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .git-editor-actions > div {
+    display: grid !important;
+    grid-template-columns: 1fr 1.6fr;
+    width: 100%;
+  }
+
+  .git-editor-actions button,
+  .modal-form-actions button,
+  .commit-form-footer button {
+    min-height: 42px;
+    font-size: 13px;
+    justify-content: center;
+  }
+
+  /* Commit modal: let entire body scroll smoothly instead of trapping scroll in a small sub-box */
+  .commit-diff-preview {
+    max-height: none;
+    overflow-y: visible;
+    padding-right: 0;
+  }
+
+  .commit-form-panel {
+    padding: 12px;
+  }
+
+  .token-input-row {
+    flex-direction: column;
+  }
+
+  .commit-form-footer {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+  }
+
+  .commit-form-footer > div {
+    display: grid !important;
+    grid-template-columns: 1fr 1.8fr;
+    width: 100%;
+  }
+
+  .modal-form-actions {
+    display: grid;
+    grid-template-columns: 1fr 1.6fr;
+    width: 100%;
+  }
+
+  .confirm-diff-list {
+    max-height: none;
+    overflow-y: visible;
+  }
+
+  .diff-modal-footer {
+    padding: 8px 12px;
+    padding-bottom: max(8px, env(safe-area-inset-bottom));
+  }
+
+  .diff-modal-footer .btn-cleaner-nav {
+    width: 100%;
+    min-height: 40px;
+    justify-content: center;
+  }
+
+  .desktop-kbd-hint {
+    display: none;
+  }
+
   .bible-context-row {
     grid-template-columns: 44px 1fr;
   }

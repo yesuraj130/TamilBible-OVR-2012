@@ -229,25 +229,27 @@
   <!-- Verse Diff Inspector & Manual Editor Modal -->
   <div class="comparer-modal-overlay" id="diff-modal-overlay" style="display: none;">
     <div class="comparer-modal-window bible-modal-window">
-      <div class="modal-header-bar">
-        <div style="display: flex; align-items: center; gap: 8px; min-width: 0; flex: 1;">
-          <button type="button" id="btn-return-diff-modal" class="btn-cleaner-nav" style="font-size: 11px; padding: 4px 10px;" title="Return to list (Esc)">&larr; <span class="nav-btn-text">Return</span></button>
-          <h3 id="diff-modal-title" style="margin: 0; font-size: 15px; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">Verse Diff Inspector</h3>
-          <div id="diff-modal-badges" style="display: flex; gap: 5px; flex-wrap: wrap;"></div>
+      <div class="modal-header-bar diff-modal-header">
+        <div class="diff-modal-header-top">
+          <button type="button" id="btn-return-diff-modal" class="btn-cleaner-nav" style="font-size: 12px; padding: 5px 10px;" title="Return to list (Esc)">&larr; <span class="nav-btn-text">Return</span></button>
+          <h3 id="diff-modal-title" class="modal-header-title">Verse Diff Inspector</h3>
+          <div id="diff-modal-badges" class="diff-modal-badges"></div>
+          <button type="button" id="btn-close-diff-modal" class="cleaner-close-btn modal-close-mobile-top" title="Close dialog (Esc)">&times;</button>
         </div>
-        <div style="display: flex; align-items: center; gap: 6px; flex-shrink: 0;">
-          <button type="button" id="btn-modal-granularity" class="btn-cleaner-nav" style="font-size: 11px; padding: 4px 8px;" title="Switch between Word+Char highlight and Pure Character diff">🔤 Word+Char</button>
-          <button type="button" id="btn-modal-layout" class="btn-cleaner-nav" style="font-size: 11px; padding: 4px 8px;" title="Switch Side-by-Side / Unified view">◫ Side-by-Side</button>
-          <button type="button" id="btn-diff-modal-prev" class="btn-cleaner-nav" style="font-size: 11px; padding: 4px 8px;" title="Previous Verse (Arrow Left)">&larr; Prev</button>
-          <button type="button" id="btn-diff-modal-next" class="btn-cleaner-nav" style="font-size: 11px; padding: 4px 8px;" title="Next Verse (Arrow Right)">Next &rarr;</button>
-          <button type="button" id="btn-close-diff-modal" class="cleaner-close-btn" style="margin-left: 4px;" title="Close dialog (Esc)">&times;</button>
+        <div class="diff-modal-header-tools">
+          <button type="button" id="btn-modal-granularity" class="btn-cleaner-nav" title="Switch between Word+Char highlight and Pure Character diff">🔤 Word+Char</button>
+          <button type="button" id="btn-modal-layout" class="btn-cleaner-nav" title="Switch Side-by-Side / Unified view">◫ Side-by-Side</button>
+          <div class="diff-modal-nav-pair">
+            <button type="button" id="btn-diff-modal-prev" class="btn-cleaner-nav" title="Previous Verse (Arrow Left)">&larr; Prev</button>
+            <button type="button" id="btn-diff-modal-next" class="btn-cleaner-nav" title="Next Verse (Arrow Right)">Next &rarr;</button>
+          </div>
         </div>
       </div>
       <div class="modal-metadata-strip" id="diff-modal-metastrip"></div>
       <div class="modal-diff-body bible-modal-body" id="diff-modal-body"></div>
       <div class="diff-modal-footer">
-        <button type="button" id="btn-bottom-return-diff" class="btn-cleaner-nav" style="font-size: 12px; padding: 4px 12px;">&larr; Return to Verses List</button>
-        <span style="font-size: 11px; color: #94a3b8;">Use <kbd>&larr;</kbd> <kbd>&rarr;</kbd> to navigate • <kbd>ESC</kbd> to close</span>
+        <button type="button" id="btn-bottom-return-diff" class="btn-cleaner-nav" style="font-size: 12px; padding: 6px 12px;">&larr; Return to Verses List</button>
+        <span class="desktop-kbd-hint" style="font-size: 11px; color: #94a3b8;">Use <kbd>&larr;</kbd> <kbd>&rarr;</kbd> to navigate • <kbd>ESC</kbd> to close</span>
       </div>
     </div>
   </div>
@@ -297,8 +299,8 @@
   <div class="comparer-modal-overlay" id="commit-modal-overlay" style="display: none;">
     <div class="comparer-modal-window bible-modal-window">
       <div class="modal-header-bar">
-        <div style="display: flex; align-items: center; gap: 10px; min-width: 0;">
-          <h3 style="margin: 0; font-size: 15px; color: #fff;">🚀 Review Changes &amp; Push to GitHub main</h3>
+        <div class="commit-modal-header-title">
+          <h3 style="margin: 0; font-size: 15px; color: #fff;">🚀 Review &amp; Push to main</h3>
           <span id="commit-summary-pill" class="bible-similarity-badge">Checking...</span>
         </div>
         <button type="button" id="btn-close-commit-modal" class="cleaner-close-btn" title="Close">&times;</button>
@@ -376,6 +378,7 @@
     </div>
   </div>
 
+  <script src="/dialog-back.js"></script>
   <script src="/comparer.js"></script>
 </body>
 </html>

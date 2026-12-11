@@ -273,6 +273,33 @@
     }, 3600);
   }
 
+  function syncBodyModalLock() {
+    const anyOpen = [
+      el.modalOverlay,
+      el.repoSetupOverlay,
+      el.confirmApplyOverlay,
+      el.commitModalOverlay,
+      el.resetModalOverlay
+    ].some((ov) => ov && ov.style.display === 'flex');
+    document.body.classList.toggle('modal-open', anyOpen);
+  }
+
+  function registerDialogBack(id, closeFromBack) {
+    if (window.DialogBackManager) {
+      window.DialogBackManager.push(id, () => {
+        closeFromBack();
+      });
+    }
+    syncBodyModalLock();
+  }
+
+  function unregisterDialogBack(id, fromBack) {
+    if (!fromBack && window.DialogBackManager) {
+      window.DialogBackManager.pop(id);
+    }
+    syncBodyModalLock();
+  }
+
   function getGitLocalSlot() {
     if (dbA.loaded && dbA.isGitLocal) return 'A';
     if (dbB.loaded && dbB.isGitLocal) return 'B';
@@ -535,7 +562,16 @@
     pendingGitSlot = slot;
     el.inputRepoUrl.value = gitLocalStatus.repoUrl || DEFAULT_REPO_URL;
     el.repoSetupOverlay.style.display = 'flex';
+    registerDialogBack('repo-setup', () => closeRepoSetup(true));
     setTimeout(() => el.inputRepoUrl.focus(), 30);
+  }
+
+  function closeRepoSetup(fromBack = false) {
+    if (el.repoSetupOverlay.style.display === 'none') return;
+    el.repoSetupOverlay.style.display = 'none';
+    pendingGitSlot = null;
+    populateSourceSelects();
+    unregisterDialogBack('repo-setup', fromBack);
   }
 
   async function cloneAndLoadGitLocal(repoUrl, slot, reset = false) {
@@ -1880,6 +1916,14 @@
       : '');
 
     el.confirmApplyOverlay.style.display = 'flex';
+    registerDialogBack('confirm-apply', () => closeConfirmApply(true));
+  }
+
+  function closeConfirmApply(fromBack = false) {
+    if (el.confirmApplyOverlay.style.display === 'none') return;
+    el.confirmApplyOverlay.style.display = 'none';
+    pendingApplyItems = [];
+    unregisterDialogBack('confirm-apply', fromBack);
   }
 
   async function saveVerseUpdatesToGitLocal(updates) {
@@ -2088,15 +2132,23 @@
         if (ok) openDiffModal(item.key, false);
       });
 
-      if (focusEditor) setTimeout(() => inputEl.focus(), 40);
+      if (focusEditor) {
+        setTimeout(() => {
+          inputEl.focus();
+          inputEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }, 60);
+      }
     }
 
     el.modalOverlay.style.display = 'flex';
+    registerDialogBack('diff-modal', () => closeDiffModal(true));
   }
 
-  function closeDiffModal() {
+  function closeDiffModal(fromBack = false) {
+    if (el.modalOverlay.style.display === 'none') return;
     el.modalOverlay.style.display = 'none';
     currentModalKey = null;
+    unregisterDialogBack('diff-modal', fromBack);
   }
 
   function navigateDiffModal(delta) {
@@ -2111,12 +2163,19 @@
   // ---------------------------------------------------------------------------
   // Pre-Commit Diff Review & GitHub Push Modal
   // ---------------------------------------------------------------------------
+  function closeCommitModal(fromBack = false) {
+    if (el.commitModalOverlay.style.display === 'none') return;
+    el.commitModalOverlay.style.display = 'none';
+    unregisterDialogBack('commit-modal', fromBack);
+  }
+
   async function openCommitModal() {
     if (!gitLocalStatus.cloned) {
       showToast('Clone Git Local first to review and commit changes', 'warn');
       return;
     }
     el.commitModalOverlay.style.display = 'flex';
+    registerDialogBack('commit-modal', () => closeCommitModal(true));
     el.commitSummaryPill.textContent = 'Inspecting diff & checking origin/main...';
     el.commitChecksStrip.innerHTML = '<div class="status-banner warn"><span><span class="bible-spinner"></span> Checking remote commits, UTF-8 encoding, and line endings...</span></div>';
     el.commitDiffPreview.innerHTML = '';
@@ -2171,7 +2230,7 @@
       el.commitChecksStrip.innerHTML = banners.join('');
 
       document.getElementById('btn-conflict-reclone')?.addEventListener('click', async () => {
-        el.commitModalOverlay.style.display = 'none';
+        closeCommitModal();
         const slot = getGitLocalSlot() || 'A';
         await cloneAndLoadGitLocal(gitLocalStatus.repoUrl, slot, true);
       });
@@ -2217,7 +2276,7 @@
       }
     } catch (err) {
       if (err.code === 'REPO_WIPED') {
-        el.commitModalOverlay.style.display = 'none';
+        closeCommitModal();
         await handleRepoWipedRecovery(err.data?.repoUrl);
       } else {
         el.commitChecksStrip.innerHTML = `<div class="status-banner danger"><span>⚠️ ${escapeHtml(err.message)}</span></div>`;
@@ -2240,8 +2299,15 @@
   // ---------------------------------------------------------------------------
   // Reset Clones Modal
   // ---------------------------------------------------------------------------
+  function closeResetModal(fromBack = false) {
+    if (el.resetModalOverlay.style.display === 'none') return;
+    el.resetModalOverlay.style.display = 'none';
+    unregisterDialogBack('reset-modal', fromBack);
+  }
+
   async function openResetModal() {
     el.resetModalOverlay.style.display = 'flex';
+    registerDialogBack('reset-modal', () => closeResetModal(true));
     try {
       const [gitData, vvData] = await Promise.all([
         apiFetch('/api/git-local/status'),
@@ -2452,12 +2518,9 @@
     });
 
     // Confirm Apply Modal
-    const closeConfirmApply = () => {
-      el.confirmApplyOverlay.style.display = 'none';
-      pendingApplyItems = [];
-    };
-    el.btnCloseConfirmApply.addEventListener('click', closeConfirmApply);
-    el.btnCancelConfirmApply.addEventListener('click', closeConfirmApply);
+    el.btnCloseConfirmApply.addEventListener('click', () => closeConfirmApply());
+    el.btnCancelConfirmApply.addEventListener('click', () => closeConfirmApply());
+    el.confirmApplyOverlay.addEventListener('click', (e) => { if (e.target === el.confirmApplyOverlay) closeConfirmApply(); });
     el.btnSubmitConfirmApply.addEventListener('click', async () => {
       const updates = pendingApplyItems.map((it) => ({
         bookNum: it.bookNum,
@@ -2478,26 +2541,21 @@
     });
 
     // Repo Setup Modal
-    const closeRepoSetup = () => {
-      el.repoSetupOverlay.style.display = 'none';
-      pendingGitSlot = null;
-      populateSourceSelects();
-    };
-    el.btnCloseRepoSetup.addEventListener('click', closeRepoSetup);
-    el.btnCancelRepoSetup.addEventListener('click', closeRepoSetup);
+    el.btnCloseRepoSetup.addEventListener('click', () => closeRepoSetup());
+    el.btnCancelRepoSetup.addEventListener('click', () => closeRepoSetup());
+    el.repoSetupOverlay.addEventListener('click', (e) => { if (e.target === el.repoSetupOverlay) closeRepoSetup(); });
     el.formRepoSetup.addEventListener('submit', async (e) => {
       e.preventDefault();
       const repoUrl = el.inputRepoUrl.value.trim();
       const slot = pendingGitSlot || 'A';
-      el.repoSetupOverlay.style.display = 'none';
-      pendingGitSlot = null;
+      closeRepoSetup();
       await cloneAndLoadGitLocal(repoUrl, slot, false);
     });
 
     // Diff Inspector Modal
-    el.btnModalClose.addEventListener('click', closeDiffModal);
-    el.btnModalReturn.addEventListener('click', closeDiffModal);
-    el.btnModalBottomReturn.addEventListener('click', closeDiffModal);
+    el.btnModalClose.addEventListener('click', () => closeDiffModal());
+    el.btnModalReturn.addEventListener('click', () => closeDiffModal());
+    el.btnModalBottomReturn.addEventListener('click', () => closeDiffModal());
     el.modalOverlay.addEventListener('click', (e) => { if (e.target === el.modalOverlay) closeDiffModal(); });
     el.btnModalPrev.addEventListener('click', () => navigateDiffModal(-1));
     el.btnModalNext.addEventListener('click', () => navigateDiffModal(1));
@@ -2512,9 +2570,9 @@
 
     // Commit & Push Modal
     el.btnOpenCommitModal.addEventListener('click', openCommitModal);
-    const closeCommitModal = () => { el.commitModalOverlay.style.display = 'none'; };
-    el.btnCloseCommitModal.addEventListener('click', closeCommitModal);
-    el.btnCancelCommit.addEventListener('click', closeCommitModal);
+    el.btnCloseCommitModal.addEventListener('click', () => closeCommitModal());
+    el.btnCancelCommit.addEventListener('click', () => closeCommitModal());
+    el.commitModalOverlay.addEventListener('click', (e) => { if (e.target === el.commitModalOverlay) closeCommitModal(); });
 
     el.btnClearToken.addEventListener('click', async () => {
       try {
@@ -2582,7 +2640,8 @@
 
     // Reset Clones Modal
     el.btnOpenResetModal.addEventListener('click', openResetModal);
-    el.btnCloseResetModal.addEventListener('click', () => { el.resetModalOverlay.style.display = 'none'; });
+    el.btnCloseResetModal.addEventListener('click', () => closeResetModal());
+    el.resetModalOverlay.addEventListener('click', (e) => { if (e.target === el.resetModalOverlay) closeResetModal(); });
     el.btnDiscardLocalEdits.addEventListener('click', async () => {
       try {
         const status = await apiFetch('/api/git-local/discard', { method: 'POST' });
@@ -2592,11 +2651,11 @@
         updateGitDirtyBadge();
         const slot = getGitLocalSlot();
         if (slot) await loadGitLocalIntoSlot(slot, true);
-        el.resetModalOverlay.style.display = 'none';
+        closeResetModal();
         showToast('Discarded all uncommitted local edits', 'info');
       } catch (err) {
         if (err.code === 'REPO_WIPED') {
-          el.resetModalOverlay.style.display = 'none';
+          closeResetModal();
           await handleRepoWipedRecovery(err.data?.repoUrl);
         } else {
           showToast(err.message, 'error');
@@ -2605,13 +2664,13 @@
     });
 
     el.btnResetGitLocal.addEventListener('click', async () => {
-      el.resetModalOverlay.style.display = 'none';
+      closeResetModal();
       const slot = getGitLocalSlot() || 'A';
       await cloneAndLoadGitLocal(gitLocalStatus.repoUrl || DEFAULT_REPO_URL, slot, true);
     });
 
     el.btnResetVvserver.addEventListener('click', async () => {
-      el.resetModalOverlay.style.display = 'none';
+      closeResetModal();
       await syncVerseViewServer(true);
     });
 
@@ -2637,7 +2696,7 @@
       if (e.key === 'Escape') {
         if (el.confirmApplyOverlay.style.display === 'flex') closeConfirmApply();
         else if (el.commitModalOverlay.style.display === 'flex') closeCommitModal();
-        else if (el.resetModalOverlay.style.display === 'flex') el.resetModalOverlay.style.display = 'none';
+        else if (el.resetModalOverlay.style.display === 'flex') closeResetModal();
         else if (el.repoSetupOverlay.style.display === 'flex') closeRepoSetup();
         else if (el.modalOverlay.style.display === 'flex') closeDiffModal();
       } else if (el.modalOverlay.style.display === 'flex' && !inInput) {
