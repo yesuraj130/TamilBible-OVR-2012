@@ -1016,6 +1016,7 @@
     return str
       .replace(/ெள/g, 'ௌ')
       .replace(/இராஜ/g, 'ராஜ')
+      .replace(/இராத்திரி/g, 'ராத்திரி')
       .replace(/இரத்த/g, 'ரத்த')
       .replace(/இரட்ச/g, 'ரட்ச')
       .replace(/([கசதப])்\1/g, '$1');
