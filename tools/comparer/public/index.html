@@ -23,6 +23,11 @@
         </div>
       </div>
       <div class="comparer-header-nav">
+        <button type="button" id="btn-header-sync-drafts" class="btn-cleaner-nav btn-sync-alert" style="display: none;" title="Review and sync localStorage edits with Git Local">
+          <span>🔀</span>
+          <span class="nav-btn-text">Sync</span>
+          <span id="header-sync-badge" class="git-dirty-badge">0</span>
+        </button>
         <button type="button" id="btn-open-commit-modal" class="btn-cleaner-nav btn-git-commit" title="Review Git Local changes and push to GitHub main">
           <span>🚀</span>
           <span class="nav-btn-text">Commit &amp; Push</span>
@@ -46,6 +51,15 @@
     <div class="recovery-banner" id="recovery-banner" style="display: none;" role="status" aria-live="polite">
       <span class="bible-spinner"></span>
       <span id="recovery-banner-text">Session reset due to server restart — re-cloning repository...</span>
+    </div>
+
+    <!-- Git Local Sync / Drafts / Other-User Activity Banner -->
+    <div class="sync-alert-banner" id="sync-alert-banner" style="display: none;" role="status" aria-live="polite">
+      <span id="sync-alert-text" class="sync-alert-text"></span>
+      <div class="sync-alert-actions">
+        <button type="button" id="btn-open-sync-modal" class="btn-apply-primary" style="padding: 5px 12px; font-size: 12px;">🔍 Review &amp; Sync</button>
+        <button type="button" id="btn-dismiss-sync-banner" class="btn-cleaner-nav" style="padding: 4px 8px; font-size: 12px;" title="Dismiss banner for now">&times;</button>
+      </div>
     </div>
 
     <!-- Upload / Source Selector Strip -->
@@ -379,6 +393,28 @@
             <button type="button" id="btn-reset-vvserver" class="btn-cleaner-nav">🔄 Refetch / Re-clone VerseViewServer</button>
           </div>
         </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Review & Sync Drafts (localStorage ↔ Git Local) Modal -->
+  <div class="comparer-modal-overlay" id="sync-drafts-overlay" style="display: none;">
+    <div class="comparer-modal-window bible-modal-window">
+      <div class="modal-header-bar">
+        <div class="commit-modal-header-title">
+          <h3 id="sync-drafts-title" style="margin: 0; font-size: 15px; color: #fff;">🔀 Review &amp; Sync Edits</h3>
+          <span id="sync-drafts-pill" class="bible-similarity-badge">Checking...</span>
+        </div>
+        <button type="button" id="btn-close-sync-drafts" class="cleaner-close-btn" title="Close">&times;</button>
+      </div>
+      <div class="modal-diff-body bible-modal-body" id="sync-drafts-body">
+        <div id="sync-drafts-summary" class="commit-checks-strip"></div>
+        <div id="sync-drafts-bulk-row" class="sync-drafts-bulk-row" style="display: none;"></div>
+        <div id="sync-drafts-list" class="sync-drafts-list"></div>
+      </div>
+      <div class="diff-modal-footer sync-drafts-footer">
+        <button type="button" id="btn-sync-ignore-now" class="btn-cleaner-nav">Ignore for Now</button>
+        <button type="button" id="btn-sync-apply-choices" class="btn-apply-primary">✓ Apply Selected Choices</button>
       </div>
     </div>
   </div>

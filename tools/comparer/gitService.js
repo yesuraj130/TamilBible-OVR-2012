@@ -529,7 +529,7 @@ export async function discardGitLocalChanges(clientExpected = false) {
  * Inspect modified chapter files in .tmp-repo, produce verse-by-verse diffs,
  * examine UTF-8 + LF/CRLF line endings, and check if remote origin/main moved ahead.
  */
-export async function getGitLocalCommitPreview(clientExpected = false, token = '') {
+export async function getGitLocalCommitPreview(clientExpected = false, token = '', skipRemote = false) {
   ensureGitLocalAvailable(clientExpected);
   const meta = readRepoMeta();
   const status = await getGitLocalStatus(false);
@@ -605,22 +605,24 @@ export async function getGitLocalCommitPreview(clientExpected = false, token = '
     upToDate: true,
     error: null
   };
-  try {
-    const remoteSha = await getRemoteHeadSha(status.repoUrl, status.branch || 'main', token);
-    remoteCheck = {
-      checked: true,
-      remoteSha,
-      shortRemoteSha: remoteSha ? remoteSha.slice(0, 7) : null,
-      upToDate: Boolean(remoteSha && remoteSha === status.baseSha),
-      error: null
-    };
-  } catch (err) {
-    remoteCheck = {
-      checked: false,
-      remoteSha: null,
-      upToDate: false,
-      error: err.message
-    };
+  if (!skipRemote) {
+    try {
+      const remoteSha = await getRemoteHeadSha(status.repoUrl, status.branch || 'main', token);
+      remoteCheck = {
+        checked: true,
+        remoteSha,
+        shortRemoteSha: remoteSha ? remoteSha.slice(0, 7) : null,
+        upToDate: Boolean(remoteSha && remoteSha === status.baseSha),
+        error: null
+      };
+    } catch (err) {
+      remoteCheck = {
+        checked: false,
+        remoteSha: null,
+        upToDate: false,
+        error: err.message
+      };
+    }
   }
 
   return {

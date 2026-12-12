@@ -282,8 +282,10 @@ export function createComparerRouter() {
   router.get('/api/git-local/diff', async (req, res) => {
     try {
       const expected = req.get('x-git-session-expected') === '1';
+      const skipRemote = req.query?.skipRemote === '1';
       const cookieToken = getTokenFromCookie(req);
-      const preview = await getGitLocalCommitPreview(expected, cookieToken);
+      const preview = await getGitLocalCommitPreview(expected, cookieToken, skipRemote);
+      res.setHeader('Cache-Control', 'no-store');
       res.json(preview);
     } catch (err) {
       handleError(res, err);

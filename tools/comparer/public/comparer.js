@@ -73,7 +73,10 @@
   let ignorePom = false;
   let displayIgnoredVerses = false;
   const IGNORED_PAIRS_STORAGE_KEY = 'vv_bible_comparer_ignored_pairs_v1';
+  const GIT_DRAFTS_STORAGE_KEY = 'vv_bible_comparer_git_drafts_v1';
+  const GIT_SYNC_POLL_MS = 60000;
   let ignoredPairsStore = loadIgnoredPairsStore();
+  let gitDraftsStore = loadGitDraftsStore();
   let currentPage = 1;
   let pageSize = Number(localStorage.getItem('vv_bible_comparer_page_size')) || 40;
   if (![20, 40, 100, 250, 500].includes(pageSize)) pageSize = 40;
@@ -81,6 +84,14 @@
   const selectedKeys = new Set();
   const editedSessionKeys = new Set();
   const loadingTasks = new Map();
+
+  // Sync & Drafts review state
+  let syncCheckInFlight = false;
+  let lastSyncCheckAt = 0;
+  let lastNotifiedSyncSig = '';
+  let syncBannerDismissedSig = '';
+  let latestSyncReport = null;
+  const syncChoices = new Map();
 
   // Modal state
   let currentModalKey = null;
@@ -161,6 +172,136 @@
     }
     saveIgnoredPairsStore();
     return true;
+  }
+
+  function loadGitDraftsStore() {
+    try {
+      const raw = localStorage.getItem(GIT_DRAFTS_STORAGE_KEY);
+      if (!raw) return {};
+      const parsed = JSON.parse(raw);
+      return (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) ? parsed : {};
+    } catch {
+      return {};
+    }
+  }
+
+  function saveGitDraftsStore() {
+    try {
+      localStorage.setItem(GIT_DRAFTS_STORAGE_KEY, JSON.stringify(gitDraftsStore));
+    } catch {}
+  }
+
+  function normalizeRepoKey(url) {
+    return String(url || gitLocalStatus.repoUrl || DEFAULT_REPO_URL)
+      .trim()
+      .replace(/\.git$/i, '')
+      .toLowerCase();
+  }
+
+  function getCurrentRepoDraftEntry() {
+    const repoKey = normalizeRepoKey(gitLocalStatus.repoUrl);
+    const entry = gitDraftsStore[repoKey];
+    if (!entry || typeof entry !== 'object' || !entry.verses || typeof entry.verses !== 'object') {
+      return {
+        repoUrl: gitLocalStatus.repoUrl || DEFAULT_REPO_URL,
+        baseSha: gitLocalStatus.baseSha || null,
+        updatedAt: 0,
+        verses: {}
+      };
+    }
+    return entry;
+  }
+
+  function recordEditedVersesInDrafts(refs, beforeMap) {
+    if (!Array.isArray(refs) || refs.length === 0) return;
+    const repoKey = normalizeRepoKey(gitLocalStatus.repoUrl);
+    const entry = getCurrentRepoDraftEntry();
+    const verses = { ...entry.verses };
+    const now = Date.now();
+    for (const ref of refs) {
+      if (!ref || !ref.key) continue;
+      const existing = verses[ref.key];
+      const origBefore = existing ? existing.before : (beforeMap.has(ref.key) ? beforeMap.get(ref.key) : '');
+      if (ref.text === origBefore) {
+        delete verses[ref.key];
+      } else {
+        verses[ref.key] = {
+          bookNum: ref.bookNum,
+          chNum: ref.chNum,
+          verseNum: ref.verseNum,
+          before: origBefore,
+          after: ref.text,
+          updatedAt: now
+        };
+      }
+    }
+    if (Object.keys(verses).length === 0) {
+      delete gitDraftsStore[repoKey];
+    } else {
+      gitDraftsStore[repoKey] = {
+        repoUrl: gitLocalStatus.repoUrl || DEFAULT_REPO_URL,
+        baseSha: entry.baseSha || gitLocalStatus.baseSha || null,
+        updatedAt: now,
+        verses
+      };
+    }
+    saveGitDraftsStore();
+  }
+
+  function upsertDraftVersesFromGitLocal(items, baseSha) {
+    if (!Array.isArray(items) || items.length === 0) return;
+    const repoKey = normalizeRepoKey(gitLocalStatus.repoUrl);
+    const entry = getCurrentRepoDraftEntry();
+    const verses = { ...entry.verses };
+    const now = Date.now();
+    for (const it of items) {
+      if (!it || !it.key) continue;
+      verses[it.key] = {
+        bookNum: it.bookNum,
+        chNum: it.chNum,
+        verseNum: it.verseNum,
+        before: it.serverBefore,
+        after: it.serverAfter,
+        updatedAt: now
+      };
+    }
+    gitDraftsStore[repoKey] = {
+      repoUrl: gitLocalStatus.repoUrl || DEFAULT_REPO_URL,
+      baseSha: baseSha || entry.baseSha || gitLocalStatus.baseSha || null,
+      updatedAt: now,
+      verses
+    };
+    saveGitDraftsStore();
+  }
+
+  function removeDraftKeys(keys) {
+    if (!Array.isArray(keys) || keys.length === 0) return;
+    const repoKey = normalizeRepoKey(gitLocalStatus.repoUrl);
+    const entry = gitDraftsStore[repoKey];
+    if (!entry || !entry.verses) return;
+    const verses = { ...entry.verses };
+    let changed = false;
+    for (const k of keys) {
+      if (Object.prototype.hasOwnProperty.call(verses, k)) {
+        delete verses[k];
+        changed = true;
+      }
+    }
+    if (!changed) return;
+    if (Object.keys(verses).length === 0) {
+      delete gitDraftsStore[repoKey];
+    } else {
+      gitDraftsStore[repoKey] = { ...entry, updatedAt: Date.now(), verses };
+    }
+    saveGitDraftsStore();
+  }
+
+  function clearCurrentRepoDrafts() {
+    const repoKey = normalizeRepoKey(gitLocalStatus.repoUrl);
+    if (Object.prototype.hasOwnProperty.call(gitDraftsStore, repoKey)) {
+      delete gitDraftsStore[repoKey];
+      saveGitDraftsStore();
+    }
   }
 
   function createEmptyDb(label) {
@@ -299,6 +440,23 @@
     el.btnDiscardLocalEdits = document.getElementById('btn-discard-local-edits');
     el.btnResetGitLocal = document.getElementById('btn-reset-git-local');
     el.btnResetVvserver = document.getElementById('btn-reset-vvserver');
+
+    // Sync Alert Banner & Review Sync Drafts Modal
+    el.btnHeaderSyncDrafts = document.getElementById('btn-header-sync-drafts');
+    el.headerSyncBadge = document.getElementById('header-sync-badge');
+    el.syncAlertBanner = document.getElementById('sync-alert-banner');
+    el.syncAlertText = document.getElementById('sync-alert-text');
+    el.btnOpenSyncModal = document.getElementById('btn-open-sync-modal');
+    el.btnDismissSyncBanner = document.getElementById('btn-dismiss-sync-banner');
+    el.syncDraftsOverlay = document.getElementById('sync-drafts-overlay');
+    el.syncDraftsTitle = document.getElementById('sync-drafts-title');
+    el.syncDraftsPill = document.getElementById('sync-drafts-pill');
+    el.syncDraftsSummary = document.getElementById('sync-drafts-summary');
+    el.syncDraftsBulkRow = document.getElementById('sync-drafts-bulk-row');
+    el.syncDraftsList = document.getElementById('sync-drafts-list');
+    el.btnCloseSyncDrafts = document.getElementById('btn-close-sync-drafts');
+    el.btnSyncIgnoreNow = document.getElementById('btn-sync-ignore-now');
+    el.btnSyncApplyChoices = document.getElementById('btn-sync-apply-choices');
   }
 
   function escapeHtml(str) {
@@ -436,6 +594,8 @@
       const slot = getGitLocalSlot();
       if (slot) {
         await loadGitLocalIntoSlot(slot, true);
+      } else {
+        await checkGitLocalSync({ autoOpenOnLocalDrafts: true, notifyNewToast: false });
       }
       showToast('Repository re-cloned cleanly after server restart', 'success');
     } catch (err) {
@@ -557,6 +717,9 @@
     }
     populateSourceSelects();
     renderEmptyOrLoadingState();
+    if (gitLocalStatus.cloned) {
+      checkGitLocalSync({ autoOpenOnLocalDrafts: true, notifyNewToast: false });
+    }
   }
 
   async function syncVerseViewServer(reset = false) {
@@ -677,7 +840,7 @@
     }
   }
 
-  async function loadGitLocalIntoSlot(slot, silent = false) {
+  async function loadGitLocalIntoSlot(slot, silent = false, skipSyncCheck = false) {
     // Prevent having Git Local in BOTH slots simultaneously (would compare against itself)
     const otherSlot = slot === 'A' ? 'B' : 'A';
     const otherDb = otherSlot === 'A' ? dbA : dbB;
@@ -734,6 +897,9 @@
         runComparison();
       } else {
         renderEmptyOrLoadingState();
+      }
+      if (!skipSyncCheck) {
+        await checkGitLocalSync({ autoOpenOnLocalDrafts: true, notifyNewToast: false });
       }
     } catch (err) {
       if (err.code === 'REPO_WIPED') {
@@ -2045,13 +2211,18 @@
   async function saveVerseUpdatesToGitLocal(updates) {
     const gitSlot = getGitLocalSlot();
     if (!gitSlot) return false;
+    const gitDb = gitSlot === 'A' ? dbA : dbB;
+    const beforeMap = new Map();
+    for (const u of updates || []) {
+      const k = `${u.bookNum}:${u.chNum}:${u.verseNum}`;
+      beforeMap.set(k, gitDb.verses.get(k)?.text ?? '');
+    }
     try {
       const res = await apiFetch('/api/git-local/verses', {
         method: 'POST',
         body: { updates }
       });
 
-      const gitDb = gitSlot === 'A' ? dbA : dbB;
       for (const ref of res.updatedRefs || []) {
         gitDb.verses.set(ref.key, {
           bookNum: ref.bookNum,
@@ -2062,6 +2233,7 @@
         editedSessionKeys.add(ref.key);
         selectedKeys.delete(ref.key);
       }
+      recordEditedVersesInDrafts(res.updatedRefs || [], beforeMap);
 
       if (res.status) {
         gitLocalStatus = { ...gitLocalStatus, ...res.status };
@@ -2563,6 +2735,556 @@
   }
 
   // ---------------------------------------------------------------------------
+  // Edited Verses Sync (localStorage ↔ Git Local) & 1-Minute Activity Check
+  // ---------------------------------------------------------------------------
+  function getRefLabelFromCoords(bookNum, chNum, verseNum, fallbackBookName = '') {
+    const { nativeName, engAbbr } = getBookDisplayName(bookNum);
+    const displayBook = nativeName || fallbackBookName || engAbbr;
+    return {
+      displayRef: `${displayBook} ${chNum}:${verseNum}`,
+      engRef: `${engAbbr} ${chNum}:${verseNum}`
+    };
+  }
+
+  function buildSyncReportFromPreview(preview) {
+    const gitSlot = getGitLocalSlot();
+    const gitDb = gitSlot === 'A' ? dbA : (gitSlot === 'B' ? dbB : null);
+    const draftEntry = getCurrentRepoDraftEntry();
+    const localDrafts = draftEntry.verses || {};
+    const serverDiffMap = new Map();
+
+    for (const f of preview.fileDiffs || []) {
+      for (const vc of f.verseChanges || []) {
+        if (!vc.key) continue;
+        serverDiffMap.set(vc.key, {
+          key: vc.key,
+          bookNum: f.bookNum,
+          chNum: f.chNum,
+          verseNum: vc.verseNum,
+          bookName: f.bookName || '',
+          before: vc.before,
+          after: vc.after
+        });
+      }
+    }
+
+    const staleLocalKeys = [];
+    const items = [];
+    const allKeys = Array.from(new Set([...Object.keys(localDrafts), ...serverDiffMap.keys()])).sort((ka, kb) => {
+      const [ba, ca, va] = ka.split(':').map(Number);
+      const [bb, cb, vb] = kb.split(':').map(Number);
+      return (ba - bb) || (ca - cb) || (va - vb);
+    });
+
+    for (const key of allKeys) {
+      const local = localDrafts[key] || null;
+      const server = serverDiffMap.get(key) || null;
+      const currentGitText = server ? server.after : (gitDb?.verses.get(key)?.text ?? '');
+
+      // Already matching in server uncommitted diff -> in sync
+      if (local && server && local.after === server.after) {
+        continue;
+      }
+      // Local draft already matches committed Git Local HEAD text -> prune stale draft
+      if (local && !server && gitDb && currentGitText === local.after) {
+        staleLocalKeys.push(key);
+        continue;
+      }
+
+      const bookNum = server?.bookNum || local?.bookNum || Number(key.split(':')[0]);
+      const chNum = server?.chNum || local?.chNum || Number(key.split(':')[1]);
+      const verseNum = server?.verseNum || local?.verseNum || Number(key.split(':')[2]);
+      const { displayRef, engRef } = getRefLabelFromCoords(bookNum, chNum, verseNum, server?.bookName || '');
+
+      if (local && !server) {
+        const currentTextForDiff = gitDb ? currentGitText : (local.before || '');
+        const changedSinceDraft = Boolean(gitDb && local.before && currentGitText !== local.before);
+        items.push({
+          key,
+          type: 'local-only',
+          bookNum,
+          chNum,
+          verseNum,
+          displayRef,
+          engRef,
+          localBefore: local.before || '',
+          localAfter: local.after,
+          serverBefore: currentTextForDiff,
+          serverAfter: currentTextForDiff,
+          changedSinceDraft
+        });
+      } else if (!local && server) {
+        items.push({
+          key,
+          type: 'server-only',
+          bookNum,
+          chNum,
+          verseNum,
+          displayRef,
+          engRef,
+          localBefore: server.before,
+          localAfter: server.before,
+          serverBefore: server.before,
+          serverAfter: server.after,
+          changedSinceDraft: false
+        });
+      } else if (local && server) {
+        items.push({
+          key,
+          type: 'conflict',
+          bookNum,
+          chNum,
+          verseNum,
+          displayRef,
+          engRef,
+          localBefore: local.before || '',
+          localAfter: local.after,
+          serverBefore: server.before,
+          serverAfter: server.after,
+          changedSinceDraft: true
+        });
+      }
+    }
+
+    if (staleLocalKeys.length > 0) {
+      removeDraftKeys(staleLocalKeys);
+    }
+
+    const headChanged = Boolean(gitLocalStatus.baseSha && preview.baseSha && preview.baseSha !== gitLocalStatus.baseSha);
+    const localOnlyCount = items.filter((x) => x.type === 'local-only').length;
+    const serverOnlyCount = items.filter((x) => x.type === 'server-only').length;
+    const conflictCount = items.filter((x) => x.type === 'conflict').length;
+    const sig = `${preview.baseSha || ''}|${items.map((x) => `${x.key}:${x.type}:${x.localAfter.length}:${x.serverAfter.length}`).join(',')}`;
+
+    return {
+      preview,
+      items,
+      localOnlyCount,
+      serverOnlyCount,
+      conflictCount,
+      headChanged,
+      draftBaseSha: draftEntry.baseSha || null,
+      sig
+    };
+  }
+
+  function updateSyncAlertUI(report) {
+    latestSyncReport = report;
+    const total = (report?.items?.length || 0) + (report?.headChanged ? 1 : 0);
+
+    if (!report || total === 0) {
+      if (el.syncAlertBanner) el.syncAlertBanner.style.display = 'none';
+      if (el.btnHeaderSyncDrafts) el.btnHeaderSyncDrafts.style.display = 'none';
+      lastNotifiedSyncSig = '';
+      syncBannerDismissedSig = '';
+      return;
+    }
+
+    const badgeCount = report.items.length || 1;
+    if (el.btnHeaderSyncDrafts && el.headerSyncBadge) {
+      el.btnHeaderSyncDrafts.style.display = 'inline-flex';
+      el.headerSyncBadge.textContent = String(badgeCount);
+    }
+
+    const parts = [];
+    if (report.headChanged) {
+      parts.push(`Git Local HEAD changed to ${report.preview.shortBaseSha || 'new commit'}`);
+    }
+    if (report.serverOnlyCount > 0) {
+      parts.push(`${report.serverOnlyCount} verse(s) edited in Git Local (other user/browser)`);
+    }
+    if (report.localOnlyCount > 0) {
+      parts.push(`${report.localOnlyCount} saved draft(s) in your localStorage not in Git Local`);
+    }
+    if (report.conflictCount > 0) {
+      parts.push(`${report.conflictCount} conflict(s) edited differently in both`);
+    }
+
+    const hasWarning = report.serverOnlyCount > 0 || report.conflictCount > 0 || report.headChanged;
+    if (el.syncAlertBanner && el.syncAlertText) {
+      el.syncAlertBanner.classList.toggle('has-conflict', hasWarning);
+      el.syncAlertText.textContent = `${hasWarning ? '⚠️' : '💾'} ${parts.join(' • ')}`;
+      el.syncAlertBanner.style.display = (syncBannerDismissedSig === report.sig) ? 'none' : 'flex';
+    }
+  }
+
+  function closeSyncDraftsModal(fromBack = false) {
+    if (!el.syncDraftsOverlay || el.syncDraftsOverlay.style.display === 'none') return;
+    el.syncDraftsOverlay.style.display = 'none';
+    unregisterDialogBack('sync-drafts', fromBack);
+  }
+
+  function renderSyncDraftsModalBody() {
+    const report = latestSyncReport;
+    if (!report) return;
+
+    const totalItems = report.items.length;
+    el.syncDraftsPill.textContent = `${totalItems} verse(s) to review`;
+
+    const banners = [];
+    if (report.headChanged) {
+      banners.push(`
+        <div class="status-banner warn">
+          <span>⚠️ <strong>Git Local HEAD updated</strong> on the server (now <code>${escapeHtml(report.preview.shortBaseSha || '')}</code>). Reload Git Local to see the latest committed verses.</span>
+          <button type="button" id="btn-sync-reload-git" class="btn-cleaner-nav">↻ Reload Git Local</button>
+        </div>
+      `);
+    }
+    if (report.serverOnlyCount > 0 || report.conflictCount > 0) {
+      banners.push(`
+        <div class="status-banner warn">
+          <span>⚠️ <strong>Other-user / external activity detected in Git Local.</strong> Review each diff below and choose whether to push your localStorage edit or accept Git Local's version.</span>
+        </div>
+      `);
+    }
+    if (report.localOnlyCount > 0 && report.serverOnlyCount === 0 && report.conflictCount === 0) {
+      banners.push(`
+        <div class="status-banner ok">
+          <span>💾 <strong>Saved localStorage drafts found</strong> (e.g., after a Render redeploy or re-clone). Nothing has been auto-applied — choose what to push to Git Local or discard.</span>
+        </div>
+      `);
+    }
+    el.syncDraftsSummary.innerHTML = banners.join('');
+
+    document.getElementById('btn-sync-reload-git')?.addEventListener('click', async () => {
+      const slot = getGitLocalSlot() || 'A';
+      await loadGitLocalIntoSlot(slot, true, true);
+      await openSyncDraftsModal(true);
+    });
+
+    if (totalItems === 0) {
+      el.syncDraftsBulkRow.style.display = 'none';
+      el.syncDraftsList.innerHTML = `
+        <div class="bible-empty-state" style="padding: 20px;">
+          <h3>All edited verses are in sync</h3>
+          <p>Your browser's localStorage edits match Git Local on the server.</p>
+        </div>
+      `;
+      el.btnSyncApplyChoices.disabled = true;
+      return;
+    }
+
+    const bulkBtns = [];
+    if (report.localOnlyCount > 0 || report.conflictCount > 0) {
+      bulkBtns.push('<button type="button" class="btn-cleaner-nav" data-sync-bulk="push">⬆ Push All Mine → Git Local</button>');
+    }
+    if (report.serverOnlyCount > 0 || report.conflictCount > 0) {
+      bulkBtns.push('<button type="button" class="btn-cleaner-nav" data-sync-bulk="accept">⬇ Accept All Git Local</button>');
+    }
+    if (report.localOnlyCount > 0) {
+      bulkBtns.push('<button type="button" class="btn-danger-outline" data-sync-bulk="discard">🗑 Discard All Local Drafts</button>');
+    }
+    bulkBtns.push('<button type="button" class="btn-cleaner-nav" data-sync-bulk="ignore">⏸ Ignore All</button>');
+
+    el.syncDraftsBulkRow.style.display = 'flex';
+    el.syncDraftsBulkRow.innerHTML = `
+      <span style="font-size:12px; color:#94a3b8;">Quick set all verses:</span>
+      <div class="sync-drafts-bulk-btns">${bulkBtns.join('')}</div>
+    `;
+
+    el.syncDraftsBulkRow.querySelectorAll('[data-sync-bulk]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const bulkAction = btn.getAttribute('data-sync-bulk');
+        for (const it of report.items) {
+          if (bulkAction === 'ignore') {
+            syncChoices.set(it.key, 'ignore');
+          } else if (bulkAction === 'push' && (it.type === 'local-only' || it.type === 'conflict')) {
+            syncChoices.set(it.key, 'push');
+          } else if (bulkAction === 'accept' && (it.type === 'server-only' || it.type === 'conflict')) {
+            syncChoices.set(it.key, 'accept');
+          } else if (bulkAction === 'discard' && it.type === 'local-only') {
+            syncChoices.set(it.key, 'discard');
+          }
+        }
+        renderSyncDraftsModalBody();
+      });
+    });
+
+    el.syncDraftsList.innerHTML = report.items.map((it) => {
+      const choice = syncChoices.get(it.key) || 'ignore';
+      let badgeHtml = '';
+      let diffHtml = '';
+      let choicesHtml = '';
+
+      if (it.type === 'local-only') {
+        badgeHtml = '<span class="bible-cat-badge badge-delta">💾 Only in your localStorage</span>';
+        if (it.changedSinceDraft) {
+          badgeHtml += '<span class="bible-cat-badge badge-wording">⚠️ Git Local changed since draft</span>';
+        }
+        const d = buildWordAndCharDiff(it.serverAfter, it.localAfter);
+        diffHtml = `
+          <div class="sync-draft-diff-block">
+            <div class="sync-draft-diff-label">Current Git Local → Your localStorage Draft</div>
+            <div class="bible-diff-inline">${d.unified}</div>
+          </div>
+        `;
+        choicesHtml = `
+          <button type="button" class="sync-choice-btn choice-push ${choice === 'push' ? 'active' : ''}" data-sync-key="${escapeHtml(it.key)}" data-sync-choice="push">⬆ Push to Git Local</button>
+          <button type="button" class="sync-choice-btn choice-discard ${choice === 'discard' ? 'active' : ''}" data-sync-key="${escapeHtml(it.key)}" data-sync-choice="discard">🗑 Discard Draft</button>
+          <button type="button" class="sync-choice-btn choice-ignore ${choice === 'ignore' ? 'active' : ''}" data-sync-key="${escapeHtml(it.key)}" data-sync-choice="ignore">⏸ Ignore</button>
+        `;
+      } else if (it.type === 'server-only') {
+        badgeHtml = '<span class="bible-cat-badge badge-entities">🌐 Edited in Git Local (other user)</span>';
+        const d = buildWordAndCharDiff(it.serverBefore, it.serverAfter);
+        diffHtml = `
+          <div class="sync-draft-diff-block">
+            <div class="sync-draft-diff-label">HEAD → Current Git Local (other user's edit)</div>
+            <div class="bible-diff-inline">${d.unified}</div>
+          </div>
+        `;
+        choicesHtml = `
+          <button type="button" class="sync-choice-btn choice-accept ${choice === 'accept' ? 'active' : ''}" data-sync-key="${escapeHtml(it.key)}" data-sync-choice="accept">⬇ Accept into View &amp; localStorage</button>
+          <button type="button" class="sync-choice-btn choice-ignore ${choice === 'ignore' ? 'active' : ''}" data-sync-key="${escapeHtml(it.key)}" data-sync-choice="ignore">⏸ Ignore</button>
+        `;
+      } else {
+        badgeHtml = '<span class="bible-cat-badge badge-removed">⚠️ Conflict (edited differently in both)</span>';
+        const dServer = buildWordAndCharDiff(it.serverBefore, it.serverAfter);
+        const dMine = buildWordAndCharDiff(it.serverAfter, it.localAfter);
+        diffHtml = `
+          <div class="sync-draft-diff-block">
+            <div class="sync-draft-diff-label">HEAD → Current Git Local (other user)</div>
+            <div class="bible-diff-inline">${dServer.unified}</div>
+          </div>
+          <div class="sync-draft-diff-block">
+            <div class="sync-draft-diff-label">Current Git Local → Your localStorage Draft</div>
+            <div class="bible-diff-inline">${dMine.unified}</div>
+          </div>
+        `;
+        choicesHtml = `
+          <button type="button" class="sync-choice-btn choice-push ${choice === 'push' ? 'active' : ''}" data-sync-key="${escapeHtml(it.key)}" data-sync-choice="push">⬆ Keep Mine → Git Local</button>
+          <button type="button" class="sync-choice-btn choice-accept ${choice === 'accept' ? 'active' : ''}" data-sync-key="${escapeHtml(it.key)}" data-sync-choice="accept">⬇ Keep Git Local</button>
+          <button type="button" class="sync-choice-btn choice-ignore ${choice === 'ignore' ? 'active' : ''}" data-sync-key="${escapeHtml(it.key)}" data-sync-choice="ignore">⏸ Ignore</button>
+        `;
+      }
+
+      return `
+        <div class="sync-draft-item type-${it.type}">
+          <div class="sync-draft-item-hdr">
+            <div>
+              <span class="sync-draft-ref">${escapeHtml(it.displayRef)}</span>
+              <span class="sync-draft-sub">(${escapeHtml(it.engRef)} • ${escapeHtml(it.key)})</span>
+            </div>
+            <div class="bible-verse-badges">${badgeHtml}</div>
+          </div>
+          ${diffHtml}
+          <div class="sync-choice-group">${choicesHtml}</div>
+        </div>
+      `;
+    }).join('');
+
+    el.syncDraftsList.querySelectorAll('[data-sync-choice]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const k = btn.getAttribute('data-sync-key');
+        const c = btn.getAttribute('data-sync-choice');
+        syncChoices.set(k, c);
+        renderSyncDraftsModalBody();
+      });
+    });
+
+    const actionableCount = report.items.filter((it) => {
+      const c = syncChoices.get(it.key) || 'ignore';
+      return c !== 'ignore';
+    }).length;
+    el.btnSyncApplyChoices.disabled = actionableCount === 0;
+    el.btnSyncApplyChoices.textContent = actionableCount > 0
+      ? `✓ Apply ${actionableCount} Choice(s)`
+      : '✓ Apply Selected Choices';
+  }
+
+  async function openSyncDraftsModal(forceRefresh = true) {
+    if (!el.syncDraftsOverlay) return;
+    el.syncDraftsOverlay.style.display = 'flex';
+    registerDialogBack('sync-drafts', () => closeSyncDraftsModal(true));
+    el.syncDraftsPill.textContent = 'Checking...';
+    el.syncDraftsSummary.innerHTML = '<div class="status-banner warn"><span><span class="bible-spinner"></span> Comparing your localStorage edits with Git Local...</span></div>';
+    el.syncDraftsBulkRow.style.display = 'none';
+    el.syncDraftsList.innerHTML = '';
+    el.btnSyncApplyChoices.disabled = true;
+
+    if (forceRefresh || !latestSyncReport) {
+      await checkGitLocalSync({ autoOpenOnLocalDrafts: false, notifyNewToast: false });
+    }
+    if (!latestSyncReport) {
+      closeSyncDraftsModal();
+      return;
+    }
+
+    syncChoices.clear();
+    for (const it of latestSyncReport.items) {
+      if (it.type === 'local-only') {
+        syncChoices.set(it.key, it.changedSinceDraft ? 'ignore' : 'push');
+      } else if (it.type === 'server-only') {
+        syncChoices.set(it.key, 'accept');
+      } else {
+        syncChoices.set(it.key, 'ignore');
+      }
+    }
+    renderSyncDraftsModalBody();
+  }
+
+  async function applySyncDraftChoices() {
+    const report = latestSyncReport;
+    if (!report || report.items.length === 0) {
+      closeSyncDraftsModal();
+      return;
+    }
+
+    const toPush = [];
+    const toAccept = [];
+    const toDiscardKeys = [];
+
+    for (const it of report.items) {
+      const c = syncChoices.get(it.key) || 'ignore';
+      if (c === 'push') toPush.push(it);
+      else if (c === 'accept') toAccept.push(it);
+      else if (c === 'discard') toDiscardKeys.push(it.key);
+    }
+
+    el.btnSyncApplyChoices.disabled = true;
+    el.btnSyncApplyChoices.textContent = 'Applying...';
+
+    try {
+      if (toDiscardKeys.length > 0) {
+        removeDraftKeys(toDiscardKeys);
+      }
+
+      if (toAccept.length > 0) {
+        const gitSlot = getGitLocalSlot();
+        const gitDb = gitSlot === 'A' ? dbA : (gitSlot === 'B' ? dbB : null);
+        for (const it of toAccept) {
+          if (gitDb) {
+            gitDb.verses.set(it.key, {
+              bookNum: it.bookNum,
+              chNum: it.chNum,
+              verseNum: it.verseNum,
+              text: it.serverAfter
+            });
+          }
+          editedSessionKeys.add(it.key);
+          selectedKeys.delete(it.key);
+        }
+        upsertDraftVersesFromGitLocal(toAccept, report.preview.baseSha);
+      }
+
+      if (toPush.length > 0) {
+        const updates = toPush.map((it) => ({
+          bookNum: it.bookNum,
+          chNum: it.chNum,
+          verseNum: it.verseNum,
+          text: it.localAfter
+        }));
+        const gitSlot = getGitLocalSlot();
+        if (gitSlot) {
+          await saveVerseUpdatesToGitLocal(updates);
+        } else {
+          const res = await apiFetch('/api/git-local/verses', {
+            method: 'POST',
+            body: { updates }
+          });
+          if (res.status) {
+            gitLocalStatus = { ...gitLocalStatus, ...res.status };
+            updateGitDirtyBadge();
+          }
+        }
+      } else if (toAccept.length > 0 && dbA.loaded && dbB.loaded) {
+        runComparison(true);
+      }
+
+      const summaryParts = [];
+      if (toPush.length > 0) summaryParts.push(`pushed ${toPush.length} to Git Local`);
+      if (toAccept.length > 0) summaryParts.push(`accepted ${toAccept.length} from Git Local`);
+      if (toDiscardKeys.length > 0) summaryParts.push(`discarded ${toDiscardKeys.length} draft(s)`);
+      if (summaryParts.length > 0) {
+        showToast(`Sync complete: ${summaryParts.join(', ')}`, 'success');
+      }
+
+      closeSyncDraftsModal();
+      await checkGitLocalSync({ autoOpenOnLocalDrafts: false, notifyNewToast: false });
+    } catch (err) {
+      if (err.code === 'REPO_WIPED') {
+        closeSyncDraftsModal();
+        await handleRepoWipedRecovery(err.data?.repoUrl);
+      } else {
+        showToast(`Sync failed: ${err.message}`, 'error');
+      }
+    } finally {
+      el.btnSyncApplyChoices.disabled = false;
+      el.btnSyncApplyChoices.textContent = '✓ Apply Selected Choices';
+    }
+  }
+
+  async function checkGitLocalSync({ autoOpenOnLocalDrafts = false, notifyNewToast = true } = {}) {
+    if (syncCheckInFlight) return null;
+    if (!gitLocalStatus.cloned && !getGitLocalSlot()) return null;
+
+    syncCheckInFlight = true;
+    lastSyncCheckAt = Date.now();
+    try {
+      const preview = await apiFetch('/api/git-local/diff?skipRemote=1');
+
+      gitLocalStatus.cloned = true;
+      gitLocalStatus.repoUrl = preview.repoUrl || gitLocalStatus.repoUrl;
+      gitLocalStatus.dirtyCount = preview.totalFiles || 0;
+      updateGitDirtyBadge();
+
+      const report = buildSyncReportFromPreview(preview);
+      updateSyncAlertUI(report);
+
+      const hasDiffs = report.items.length > 0 || report.headChanged;
+      if (hasDiffs) {
+        if (autoOpenOnLocalDrafts && (report.localOnlyCount > 0 || report.conflictCount > 0)) {
+          if (el.syncDraftsOverlay && el.syncDraftsOverlay.style.display === 'none') {
+            syncChoices.clear();
+            for (const it of report.items) {
+              if (it.type === 'local-only') {
+                syncChoices.set(it.key, it.changedSinceDraft ? 'ignore' : 'push');
+              } else if (it.type === 'server-only') {
+                syncChoices.set(it.key, 'accept');
+              } else {
+                syncChoices.set(it.key, 'ignore');
+              }
+            }
+            el.syncDraftsOverlay.style.display = 'flex';
+            registerDialogBack('sync-drafts', () => closeSyncDraftsModal(true));
+            renderSyncDraftsModalBody();
+          }
+        } else if (notifyNewToast && report.sig !== lastNotifiedSyncSig) {
+          lastNotifiedSyncSig = report.sig;
+          if (report.serverOnlyCount > 0 || report.conflictCount > 0 || report.headChanged) {
+            showToast('Git Local changed (other user activity detected) — click Review & Sync', 'warn');
+          } else if (report.localOnlyCount > 0) {
+            showToast(`${report.localOnlyCount} saved localStorage edit(s) not in Git Local — click Review & Sync`, 'info');
+          }
+        }
+      }
+      return report;
+    } catch (err) {
+      if (err.code === 'REPO_WIPED') {
+        await handleRepoWipedRecovery(err.data?.repoUrl);
+      }
+      return null;
+    } finally {
+      syncCheckInFlight = false;
+    }
+  }
+
+  function startGitLocalSyncPoller() {
+    setInterval(() => {
+      if (document.hidden) return;
+      if (!gitLocalStatus.cloned && !getGitLocalSlot()) return;
+      checkGitLocalSync({ autoOpenOnLocalDrafts: false, notifyNewToast: true });
+    }, GIT_SYNC_POLL_MS);
+
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) return;
+      if (!gitLocalStatus.cloned && !getGitLocalSlot()) return;
+      if (Date.now() - lastSyncCheckAt >= GIT_SYNC_POLL_MS) {
+        checkGitLocalSync({ autoOpenOnLocalDrafts: false, notifyNewToast: true });
+      }
+    });
+  }
+
+  // ---------------------------------------------------------------------------
   // Exports (HTML, CSV, JSON)
   // ---------------------------------------------------------------------------
   function triggerDownload(content, mime, filename) {
@@ -2877,6 +3599,8 @@
         gitLocalStatus.dirtyCount = 0;
         gitLocalStatus.dirtyFiles = [];
         editedSessionKeys.clear();
+        clearCurrentRepoDrafts();
+        updateSyncAlertUI(null);
         updateGitDirtyBadge();
         const slot = getGitLocalSlot();
         if (slot) updateDbCardUI(slot);
@@ -2910,9 +3634,11 @@
         gitLocalStatus = { ...gitLocalStatus, ...status };
         editedSessionKeys.clear();
         selectedKeys.clear();
+        clearCurrentRepoDrafts();
+        updateSyncAlertUI(null);
         updateGitDirtyBadge();
         const slot = getGitLocalSlot();
-        if (slot) await loadGitLocalIntoSlot(slot, true);
+        if (slot) await loadGitLocalIntoSlot(slot, true, true);
         closeResetModal();
         showToast('Discarded all uncommitted local edits', 'info');
       } catch (err) {
@@ -2952,11 +3678,26 @@
     el.btnExportCsv.addEventListener('click', exportFilteredCsv);
     el.btnExportJson.addEventListener('click', exportFilteredJson);
 
+    // Sync Alert Banner & Review Sync Drafts Modal
+    el.btnHeaderSyncDrafts?.addEventListener('click', () => openSyncDraftsModal(true));
+    el.btnOpenSyncModal?.addEventListener('click', () => openSyncDraftsModal(true));
+    el.btnDismissSyncBanner?.addEventListener('click', () => {
+      if (latestSyncReport) syncBannerDismissedSig = latestSyncReport.sig;
+      el.syncAlertBanner.style.display = 'none';
+    });
+    el.btnCloseSyncDrafts?.addEventListener('click', () => closeSyncDraftsModal());
+    el.btnSyncIgnoreNow?.addEventListener('click', () => closeSyncDraftsModal());
+    el.syncDraftsOverlay?.addEventListener('click', (e) => {
+      if (e.target === el.syncDraftsOverlay) closeSyncDraftsModal();
+    });
+    el.btnSyncApplyChoices?.addEventListener('click', applySyncDraftChoices);
+
     // Keyboard shortcuts
     document.addEventListener('keydown', (e) => {
       const inInput = e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA');
       if (e.key === 'Escape') {
         if (el.confirmApplyOverlay.style.display === 'flex') closeConfirmApply();
+        else if (el.syncDraftsOverlay?.style.display === 'flex') closeSyncDraftsModal();
         else if (el.commitModalOverlay.style.display === 'flex') closeCommitModal();
         else if (el.resetModalOverlay.style.display === 'flex') closeResetModal();
         else if (el.repoSetupOverlay.style.display === 'flex') closeRepoSetup();
@@ -2972,5 +3713,6 @@
     initElements();
     bindEvents();
     refreshInitialStatuses();
+    startGitLocalSyncPoller();
   });
 })();
