@@ -1019,7 +1019,7 @@
       .replace(/இராத்திரி/g, 'ராத்திரி')
       .replace(/இரத்த/g, 'ரத்த')
       .replace(/இரட்ச/g, 'ரட்ச')
-      .replace(/([கசதப])்\1/g, '$1');
+      .replace(/([கசதப])்(\s*)\1/g, '$2$1');
   }
 
   function normalizePom(str) {
@@ -1278,14 +1278,29 @@
     renderAll();
   }
 
+  function normalizeForActiveIgnoreToggles(str) {
+    let s = String(str || '');
+    if (ignoreSpaces && ignorePunct) {
+      s = normalizeLettersOnly(s);
+    } else if (ignoreSpaces) {
+      s = stripSpaces(s);
+    } else if (ignorePunct) {
+      s = stripPunct(s).replace(/\s+/g, ' ').trim();
+    }
+    if (ignorePom) {
+      s = normalizePom(s);
+    }
+    if (ignoreSandhi) {
+      s = normalizeSandhiAndOrtho(s);
+    }
+    return s;
+  }
+
   function isHiddenByIgnoreToggles(item) {
     if (item.status !== 'modified') return false;
-    if (ignoreSpaces && item.isSpaceOnly) return true;
-    if (ignorePunct && item.isPunctOnly) return true;
-    if (ignoreSpaces && ignorePunct && item.isSpaceOrPunctOnly) return true;
-    if (ignoreSandhi && item.isSandhiOnly) return true;
-    if (ignorePom && item.isPomOnly) return true;
-    return false;
+    if (!ignoreSpaces && !ignorePunct && !ignoreSandhi && !ignorePom) return false;
+    if (!ignoreSpaces && item.isSpaceOnly) return false;
+    return normalizeForActiveIgnoreToggles(item.textA) === normalizeForActiveIgnoreToggles(item.textB);
   }
 
   function matchesBookFilter(item) {
