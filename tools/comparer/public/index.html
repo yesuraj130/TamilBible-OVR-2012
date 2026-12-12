@@ -195,10 +195,20 @@
             <input type="checkbox" id="toggle-ignore-pom">
             <span>Ignore போம்/போ</span>
           </label>
-          <label class="bible-toggle-label" title="Show verses manually ignored for this pair of Bible versions">
-            <input type="checkbox" id="toggle-display-ignored">
-            <span id="label-display-ignored">Display ignored verses</span>
-          </label>
+          <span class="bible-toggle-with-btn">
+            <label class="bible-toggle-label" title="Hide verses that differ only in your custom Tamil word pairs">
+              <input type="checkbox" id="toggle-ignore-custom">
+              <span id="label-ignore-custom">Ignore Custom</span>
+            </label>
+            <button type="button" id="btn-open-custom-rules" class="btn-inline-mini" title="Add or remove custom Tamil ignore word pairs">⚙ Rules</button>
+          </span>
+          <span class="bible-toggle-with-btn">
+            <label class="bible-toggle-label" title="Show verses manually ignored for this pair of Bible versions">
+              <input type="checkbox" id="toggle-display-ignored">
+              <span id="label-display-ignored">Display ignored verses</span>
+            </label>
+            <button type="button" id="btn-open-ignored-backup" class="btn-inline-mini" title="Backup or restore ignored verses list (JSON)">💾 Backup</button>
+          </span>
         </div>
       </div>
 
@@ -415,6 +425,72 @@
       <div class="diff-modal-footer sync-drafts-footer">
         <button type="button" id="btn-sync-ignore-now" class="btn-cleaner-nav">Ignore for Now</button>
         <button type="button" id="btn-sync-apply-choices" class="btn-apply-primary">✓ Apply Selected Choices</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Custom Tamil Ignore Word Pairs Modal -->
+  <div class="comparer-modal-overlay" id="custom-rules-overlay" style="display: none;">
+    <div class="comparer-modal-window compact-modal-window">
+      <div class="modal-header-bar">
+        <h3 style="margin: 0; font-size: 15px; color: #fff;">⚙ Custom Ignore Word Pairs</h3>
+        <button type="button" id="btn-close-custom-rules" class="cleaner-close-btn" title="Close">&times;</button>
+      </div>
+      <div class="modal-form-body">
+        <p class="modal-helper-text">
+          Add spelling or wording pairs to ignore when <strong>Ignore Custom</strong> is ticked. Matches in both directions (A ↔ B) and combines with other ticked ignore checkboxes.
+        </p>
+        <form id="form-add-custom-rule" class="custom-rule-form">
+          <div class="custom-rule-inputs">
+            <label class="form-field">
+              <span>Word / Phrase 1</span>
+              <input type="text" id="input-custom-from" required placeholder="e.g. இராத்திரி">
+            </label>
+            <label class="form-field">
+              <span>Matches Word / Phrase 2</span>
+              <input type="text" id="input-custom-to" required placeholder="e.g. ராத்திரி">
+            </label>
+          </div>
+          <div style="display:flex; justify-content:flex-end;">
+            <button type="submit" class="btn-apply-primary">+ Add Pair</button>
+          </div>
+        </form>
+        <div id="custom-rules-list" class="custom-rules-list"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Backup & Restore Ignored Verses Modal -->
+  <div class="comparer-modal-overlay" id="ignored-backup-overlay" style="display: none;">
+    <div class="comparer-modal-window compact-modal-window">
+      <div class="modal-header-bar">
+        <h3 style="margin: 0; font-size: 15px; color: #fff;">💾 Backup &amp; Restore Ignored Verses</h3>
+        <button type="button" id="btn-close-ignored-backup" class="cleaner-close-btn" title="Close">&times;</button>
+      </div>
+      <div class="modal-form-body">
+        <div class="clone-status-card">
+          <div class="clone-card-head">
+            <strong>Stored in Browser <code>localStorage</code></strong>
+            <span id="ignored-backup-count-pill" class="clone-status-pill">0 verses</span>
+          </div>
+          <p id="ignored-backup-detail" class="modal-helper-text">Export your pair-specific ignored verses to JSON so you can back them up or move them between devices.</p>
+          <div class="clone-card-actions">
+            <button type="button" id="btn-export-ignored-json" class="btn-apply-primary">⬇ Export Ignored Verses (JSON)</button>
+          </div>
+        </div>
+        <div class="clone-status-card">
+          <div class="clone-card-head">
+            <strong>Restore from JSON File</strong>
+          </div>
+          <label class="bible-toggle-label" title="Keep your existing ignored verses and add imported ones (uncheck to replace completely)">
+            <input type="checkbox" id="toggle-import-ignored-merge" checked>
+            <span>Merge with existing ignored verses (recommended)</span>
+          </label>
+          <input type="file" id="input-import-ignored-file" accept=".json,application/json" style="display: none;">
+          <div class="clone-card-actions">
+            <button type="button" id="btn-import-ignored-json" class="btn-cleaner-nav">⬆ Import Ignored Verses (JSON)</button>
+          </div>
+        </div>
       </div>
     </div>
   </div>

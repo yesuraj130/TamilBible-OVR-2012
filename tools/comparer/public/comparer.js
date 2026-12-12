@@ -59,24 +59,30 @@
   let gitSessionExpected = sessionStorage.getItem('vv_git_session_expected') === '1';
   let hasSavedToken = false;
 
+  const IGNORED_PAIRS_STORAGE_KEY = 'vv_bible_comparer_ignored_pairs_v1';
+  const GIT_DRAFTS_STORAGE_KEY = 'vv_bible_comparer_git_drafts_v1';
+  const UI_PREFS_STORAGE_KEY = 'vv_bible_comparer_prefs_v1';
+  const CUSTOM_RULES_STORAGE_KEY = 'vv_bible_comparer_custom_rules_v1';
+  const GIT_SYNC_POLL_MS = 60000;
+  const savedUiPrefs = loadUiPrefs();
+
   let dbA = createEmptyDb('Bible A (Reference)');
   let dbB = createEmptyDb('Bible B (Target)');
   let comparison = null;
   let activeTab = 'all';
   let activeGroup = 'all';
-  let activeBookFilter = 'all';
-  let cardViewMode = 'inline';
+  let activeBookFilter = typeof savedUiPrefs.activeBookFilter === 'string' ? savedUiPrefs.activeBookFilter : 'all';
+  let cardViewMode = savedUiPrefs.cardViewMode === 'stacked' ? 'stacked' : 'inline';
   let searchQuery = '';
-  let ignoreSpaces = false;
-  let ignorePunct = false;
-  let ignoreSandhi = false;
-  let ignorePom = false;
-  let displayIgnoredVerses = false;
-  const IGNORED_PAIRS_STORAGE_KEY = 'vv_bible_comparer_ignored_pairs_v1';
-  const GIT_DRAFTS_STORAGE_KEY = 'vv_bible_comparer_git_drafts_v1';
-  const GIT_SYNC_POLL_MS = 60000;
+  let ignoreSpaces = Boolean(savedUiPrefs.ignoreSpaces);
+  let ignorePunct = Boolean(savedUiPrefs.ignorePunct);
+  let ignoreSandhi = Boolean(savedUiPrefs.ignoreSandhi);
+  let ignorePom = Boolean(savedUiPrefs.ignorePom);
+  let ignoreCustom = Boolean(savedUiPrefs.ignoreCustom);
+  let displayIgnoredVerses = Boolean(savedUiPrefs.displayIgnoredVerses);
   let ignoredPairsStore = loadIgnoredPairsStore();
   let gitDraftsStore = loadGitDraftsStore();
+  let customIgnoreRules = loadCustomIgnoreRules();
   let currentPage = 1;
   let pageSize = Number(localStorage.getItem('vv_bible_comparer_page_size')) || 40;
   if (![20, 40, 100, 250, 500].includes(pageSize)) pageSize = 40;
@@ -304,6 +310,59 @@
     }
   }
 
+  function loadUiPrefs() {
+    try {
+      const raw = localStorage.getItem(UI_PREFS_STORAGE_KEY);
+      if (!raw) return {};
+      const parsed = JSON.parse(raw);
+      return (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) ? parsed : {};
+    } catch {
+      return {};
+    }
+  }
+
+  function saveUiPrefs() {
+    try {
+      localStorage.setItem(UI_PREFS_STORAGE_KEY, JSON.stringify({
+        ignoreSpaces,
+        ignorePunct,
+        ignoreSandhi,
+        ignorePom,
+        ignoreCustom,
+        displayIgnoredVerses,
+        cardViewMode,
+        activeBookFilter
+      }));
+    } catch {}
+  }
+
+  function loadCustomIgnoreRules() {
+    try {
+      const raw = localStorage.getItem(CUSTOM_RULES_STORAGE_KEY);
+      if (!raw) return [];
+      const parsed = JSON.parse(raw);
+      if (!Array.isArray(parsed)) return [];
+      return parsed
+        .filter((r) => r && typeof r.from === 'string' && typeof r.to === 'string' && r.from.trim() && r.to.trim())
+        .map((r) => ({ from: r.from.trim(), to: r.to.trim() }));
+    } catch {
+      return [];
+    }
+  }
+
+  function saveCustomIgnoreRules() {
+    try {
+      localStorage.setItem(CUSTOM_RULES_STORAGE_KEY, JSON.stringify(customIgnoreRules));
+    } catch {}
+  }
+
+  function updateCustomIgnoreLabel() {
+    if (!el.labelIgnoreCustom) return;
+    el.labelIgnoreCustom.textContent = customIgnoreRules.length > 0
+      ? `Ignore Custom (${customIgnoreRules.length})`
+      : 'Ignore Custom';
+  }
+
   function createEmptyDb(label) {
     return {
       loaded: false,
@@ -358,8 +417,12 @@
     el.toggleIgnorePunct = document.getElementById('toggle-ignore-punct');
     el.toggleIgnoreSandhi = document.getElementById('toggle-ignore-sandhi');
     el.toggleIgnorePom = document.getElementById('toggle-ignore-pom');
+    el.toggleIgnoreCustom = document.getElementById('toggle-ignore-custom');
+    el.labelIgnoreCustom = document.getElementById('label-ignore-custom');
+    el.btnOpenCustomRules = document.getElementById('btn-open-custom-rules');
     el.toggleDisplayIgnored = document.getElementById('toggle-display-ignored');
     el.labelDisplayIgnored = document.getElementById('label-display-ignored');
+    el.btnOpenIgnoredBackup = document.getElementById('btn-open-ignored-backup');
 
     el.gitBulkBar = document.getElementById('git-bulk-bar');
     el.toggleSelectPage = document.getElementById('toggle-select-page');
@@ -457,6 +520,24 @@
     el.btnCloseSyncDrafts = document.getElementById('btn-close-sync-drafts');
     el.btnSyncIgnoreNow = document.getElementById('btn-sync-ignore-now');
     el.btnSyncApplyChoices = document.getElementById('btn-sync-apply-choices');
+
+    // Custom Ignore Rules Modal
+    el.customRulesOverlay = document.getElementById('custom-rules-overlay');
+    el.btnCloseCustomRules = document.getElementById('btn-close-custom-rules');
+    el.formAddCustomRule = document.getElementById('form-add-custom-rule');
+    el.inputCustomFrom = document.getElementById('input-custom-from');
+    el.inputCustomTo = document.getElementById('input-custom-to');
+    el.customRulesList = document.getElementById('custom-rules-list');
+
+    // Ignored Verses Backup & Restore Modal
+    el.ignoredBackupOverlay = document.getElementById('ignored-backup-overlay');
+    el.btnCloseIgnoredBackup = document.getElementById('btn-close-ignored-backup');
+    el.ignoredBackupCountPill = document.getElementById('ignored-backup-count-pill');
+    el.ignoredBackupDetail = document.getElementById('ignored-backup-detail');
+    el.btnExportIgnoredJson = document.getElementById('btn-export-ignored-json');
+    el.toggleImportIgnoredMerge = document.getElementById('toggle-import-ignored-merge');
+    el.inputImportIgnoredFile = document.getElementById('input-import-ignored-file');
+    el.btnImportIgnoredJson = document.getElementById('btn-import-ignored-json');
   }
 
   function escapeHtml(str) {
@@ -1194,6 +1275,17 @@
       .replace(/பொழு/g, 'போ');
   }
 
+  function normalizeCustomRules(str) {
+    let s = String(str || '');
+    for (let i = 0; i < customIgnoreRules.length; i++) {
+      const rule = customIgnoreRules[i];
+      if (rule && rule.from) {
+        s = s.split(rule.from).join(rule.to);
+      }
+    }
+    return s;
+  }
+
   function hasEntityOrArtifact(str) {
     if (!str) return false;
     return /&[a-zA-Z0-9#]+;/.test(str) || /\(\d+\)/.test(str) || /\[[^\]]*\]/.test(str);
@@ -1292,7 +1384,7 @@
   }
 
   function populateBookFilter() {
-    const prev = el.bookFilter.value;
+    const prev = activeBookFilter || el.bookFilter.value || 'all';
     el.bookFilter.innerHTML = `
       <option value="all">All Books (66)</option>
       <option value="ot">Old Testament (1–39)</option>
@@ -1446,6 +1538,9 @@
 
   function normalizeForActiveIgnoreToggles(str) {
     let s = String(str || '');
+    if (ignoreCustom && customIgnoreRules.length > 0) {
+      s = normalizeCustomRules(s);
+    }
     if (ignoreSpaces && ignorePunct) {
       s = normalizeLettersOnly(s);
     } else if (ignoreSpaces) {
@@ -1464,7 +1559,8 @@
 
   function isHiddenByIgnoreToggles(item) {
     if (item.status !== 'modified') return false;
-    if (!ignoreSpaces && !ignorePunct && !ignoreSandhi && !ignorePom) return false;
+    const hasCustom = ignoreCustom && customIgnoreRules.length > 0;
+    if (!ignoreSpaces && !ignorePunct && !ignoreSandhi && !ignorePom && !hasCustom) return false;
     if (!ignoreSpaces && item.isSpaceOnly) return false;
     return normalizeForActiveIgnoreToggles(item.textA) === normalizeForActiveIgnoreToggles(item.textB);
   }
@@ -1530,6 +1626,7 @@
         ? `Display ignored verses (${pairIgnoredSet.size.toLocaleString()})`
         : 'Display ignored verses';
     }
+    updateCustomIgnoreLabel();
 
     let visModified = 0;
     let visAdded = 0;
@@ -1662,6 +1759,7 @@
         const b = btn.getAttribute('data-book');
         activeBookFilter = (activeBookFilter === b) ? 'all' : b;
         el.bookFilter.value = activeBookFilter;
+        saveUiPrefs();
         activePageResetAndRender();
       });
     });
@@ -2049,11 +2147,16 @@
         }
 
         let actionsHtml = '';
+        const draftVerses = gitSlot ? getCurrentRepoDraftEntry().verses : null;
+        const canRevert = Boolean(gitSlot && (isEdited || (draftVerses && draftVerses[item.key])));
         if (gitSlot) {
           if (item.status === 'modified') {
             actionsHtml += `<button type="button" class="btn-card-action btn-card-copy" data-copy-key="${escapeHtml(item.key)}" title="Copy Slot ${otherSlot} text into Git Local">Use ${otherSlot} → Git</button>`;
           }
           actionsHtml += `<button type="button" class="btn-card-action" data-edit-key="${escapeHtml(item.key)}" title="Edit Git Local verse manually">✎ Edit</button>`;
+          if (canRevert) {
+            actionsHtml += `<button type="button" class="btn-card-action btn-card-revert" data-revert-book="${item.bookNum}" data-revert-ch="${item.chNum}" data-revert-verse="${item.verseNum}" title="Revert this verse back to HEAD in Git Local">↩ Revert</button>`;
+          }
         }
         actionsHtml += `<button type="button" class="btn-card-action btn-card-ignore ${isManuallyIgnored ? 'is-ignored' : ''}" data-ignore-key="${escapeHtml(item.key)}" title="${isManuallyIgnored ? 'Restore this verse for this pair of versions' : 'Ignore this verse for this pair of versions'}">${isManuallyIgnored ? '↩ Unignore' : '🚫 Ignore'}</button>`;
 
@@ -2122,6 +2225,22 @@
           e.stopPropagation();
           const key = btn.getAttribute('data-edit-key');
           openDiffModal(key, true);
+        });
+      });
+
+      el.listContainer.querySelectorAll('[data-revert-book]').forEach((btn) => {
+        btn.addEventListener('click', async (e) => {
+          e.stopPropagation();
+          btn.disabled = true;
+          try {
+            await revertSingleVerseInGitLocal(
+              Number(btn.getAttribute('data-revert-book')),
+              Number(btn.getAttribute('data-revert-ch')),
+              Number(btn.getAttribute('data-revert-verse'))
+            );
+          } finally {
+            if (btn.isConnected) btn.disabled = false;
+          }
         });
       });
 
@@ -2268,6 +2387,56 @@
         await handleRepoWipedRecovery(err.data?.repoUrl);
       } else {
         showToast(`Save failed: ${err.message}`, 'error');
+      }
+      return false;
+    }
+  }
+
+  async function revertSingleVerseInGitLocal(bookNum, chNum, verseNum) {
+    try {
+      const res = await apiFetch('/api/git-local/revert', {
+        method: 'POST',
+        body: { refs: [{ bookNum, chNum, verseNum }] }
+      });
+
+      const gitSlot = getGitLocalSlot();
+      const gitDb = gitSlot === 'A' ? dbA : (gitSlot === 'B' ? dbB : null);
+      const revertedKeys = [];
+      for (const ref of res.revertedRefs || []) {
+        if (gitDb) {
+          gitDb.verses.set(ref.key, {
+            bookNum: ref.bookNum,
+            chNum: ref.chNum,
+            verseNum: ref.verseNum,
+            text: ref.text
+          });
+        }
+        editedSessionKeys.delete(ref.key);
+        selectedKeys.delete(ref.key);
+        revertedKeys.push(ref.key);
+      }
+      if (revertedKeys.length > 0) {
+        removeDraftKeys(revertedKeys);
+      }
+
+      if (res.status) {
+        gitLocalStatus = { ...gitLocalStatus, ...res.status };
+        updateGitDirtyBadge();
+        if (gitSlot) updateDbCardUI(gitSlot);
+      }
+
+      if (dbA.loaded && dbB.loaded) {
+        runComparison(true);
+      }
+      const { displayRef } = getRefLabelFromCoords(bookNum, chNum, verseNum);
+      showToast(`Reverted ${displayRef} back to HEAD`, 'info');
+      checkGitLocalSync({ autoOpenOnLocalDrafts: false, notifyNewToast: false });
+      return true;
+    } catch (err) {
+      if (err.code === 'REPO_WIPED') {
+        await handleRepoWipedRecovery(err.data?.repoUrl);
+      } else {
+        showToast(`Revert failed: ${err.message}`, 'error');
       }
       return false;
     }
@@ -2671,10 +2840,16 @@
           const lineOk = f.lineCountBefore === f.lineCountAfter || f.lineCountBefore === 0;
           const rowsHtml = f.verseChanges.map((vc) => {
             const d = buildWordAndCharDiff(vc.before, vc.after);
+            const revertBtnHtml = (f.bookNum && f.chNum && vc.verseNum)
+              ? `<button type="button" class="btn-card-action btn-card-revert" data-commit-revert-book="${f.bookNum}" data-commit-revert-ch="${f.chNum}" data-commit-revert-verse="${vc.verseNum}" title="Revert this single verse back to HEAD">↩ Revert</button>`
+              : '';
             return `
               <div class="commit-verse-row">
-                <div style="font-size:11px; color:#38bdf8; font-weight:700; margin-bottom:3px;">
-                  ${escapeHtml(f.bookName)} ${f.chNum || ''}:${vc.verseNum}
+                <div class="commit-verse-hdr-row">
+                  <span style="font-size:11px; color:#38bdf8; font-weight:700;">
+                    ${escapeHtml(f.bookName)} ${f.chNum || ''}:${vc.verseNum}
+                  </span>
+                  ${revertBtnHtml}
                 </div>
                 <div class="bible-diff-inline">${d.unified}</div>
               </div>
@@ -2692,6 +2867,24 @@
             </div>
           `;
         }).join('');
+
+        el.commitDiffPreview.querySelectorAll('[data-commit-revert-book]').forEach((btn) => {
+          btn.addEventListener('click', async () => {
+            btn.disabled = true;
+            btn.textContent = 'Reverting...';
+            const ok = await revertSingleVerseInGitLocal(
+              Number(btn.getAttribute('data-commit-revert-book')),
+              Number(btn.getAttribute('data-commit-revert-ch')),
+              Number(btn.getAttribute('data-commit-revert-verse'))
+            );
+            if (ok) {
+              await openCommitModal();
+            } else if (btn.isConnected) {
+              btn.disabled = false;
+              btn.textContent = '↩ Revert';
+            }
+          });
+        });
 
         const remoteBlocked = preview.remoteCheck.checked && !preview.remoteCheck.upToDate;
         const encBlocked = !enc.allUtf8Valid || !enc.allLfOnly || enc.anyBom;
@@ -3304,6 +3497,153 @@
   }
 
   // ---------------------------------------------------------------------------
+  // Custom Tamil Ignore Word Pairs Modal
+  // ---------------------------------------------------------------------------
+  function closeCustomRulesModal(fromBack = false) {
+    if (!el.customRulesOverlay || el.customRulesOverlay.style.display === 'none') return;
+    el.customRulesOverlay.style.display = 'none';
+    unregisterDialogBack('custom-rules', fromBack);
+  }
+
+  function renderCustomRulesList() {
+    if (!el.customRulesList) return;
+    if (customIgnoreRules.length === 0) {
+      el.customRulesList.innerHTML = '<div class="modal-helper-text" style="text-align:center; padding:12px;">No custom pairs added yet.</div>';
+      return;
+    }
+    el.customRulesList.innerHTML = customIgnoreRules.map((rule, idx) => `
+      <div class="custom-rule-row">
+        <div class="custom-rule-pair">
+          <span>${escapeHtml(rule.from)}</span>
+          <span class="custom-rule-arrow">↔</span>
+          <span>${escapeHtml(rule.to)}</span>
+        </div>
+        <button type="button" class="btn-card-action btn-card-revert" data-remove-custom-idx="${idx}" title="Remove pair">&times; Remove</button>
+      </div>
+    `).join('');
+
+    el.customRulesList.querySelectorAll('[data-remove-custom-idx]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const idx = Number(btn.getAttribute('data-remove-custom-idx'));
+        if (idx >= 0 && idx < customIgnoreRules.length) {
+          customIgnoreRules.splice(idx, 1);
+          saveCustomIgnoreRules();
+          updateCustomIgnoreLabel();
+          renderCustomRulesList();
+          if (comparison) activePageResetAndRender();
+          showToast('Custom ignore pair removed', 'info');
+        }
+      });
+    });
+  }
+
+  function openCustomRulesModal() {
+    if (!el.customRulesOverlay) return;
+    renderCustomRulesList();
+    el.customRulesOverlay.style.display = 'flex';
+    registerDialogBack('custom-rules', () => closeCustomRulesModal(true));
+    setTimeout(() => el.inputCustomFrom?.focus(), 30);
+  }
+
+  // ---------------------------------------------------------------------------
+  // Backup & Restore Ignored Verses Modal (JSON)
+  // ---------------------------------------------------------------------------
+  function closeIgnoredBackupModal(fromBack = false) {
+    if (!el.ignoredBackupOverlay || el.ignoredBackupOverlay.style.display === 'none') return;
+    el.ignoredBackupOverlay.style.display = 'none';
+    unregisterDialogBack('ignored-backup', fromBack);
+  }
+
+  function renderIgnoredBackupStats() {
+    const pairKeys = Object.keys(ignoredPairsStore).filter((k) => Array.isArray(ignoredPairsStore[k]) && ignoredPairsStore[k].length > 0);
+    let totalVerses = 0;
+    for (const k of pairKeys) totalVerses += ignoredPairsStore[k].length;
+    if (el.ignoredBackupCountPill) {
+      el.ignoredBackupCountPill.textContent = `${totalVerses.toLocaleString()} verse(s) • ${pairKeys.length} pair(s)`;
+      el.ignoredBackupCountPill.classList.toggle('ready', totalVerses > 0);
+    }
+    if (el.ignoredBackupDetail) {
+      el.ignoredBackupDetail.textContent = totalVerses > 0
+        ? `Currently storing ${totalVerses.toLocaleString()} ignored verse(s) across ${pairKeys.length} Bible version pair(s) in this browser.`
+        : 'No manually ignored verses stored in this browser yet.';
+    }
+  }
+
+  function openIgnoredBackupModal() {
+    if (!el.ignoredBackupOverlay) return;
+    renderIgnoredBackupStats();
+    el.ignoredBackupOverlay.style.display = 'flex';
+    registerDialogBack('ignored-backup', () => closeIgnoredBackupModal(true));
+  }
+
+  function exportIgnoredPairsJson() {
+    const payload = {
+      type: 'TamilBibleComparer_IgnoredVerses',
+      version: 1,
+      exportedAt: new Date().toISOString(),
+      ignoredPairs: ignoredPairsStore
+    };
+    const dateStamp = new Date().toISOString().slice(0, 10);
+    triggerDownload(
+      JSON.stringify(payload, null, 2),
+      'application/json;charset=utf-8',
+      `TamilBible_IgnoredVerses_${dateStamp}.json`
+    );
+    showToast('Exported ignored verses backup JSON', 'success');
+  }
+
+  async function importIgnoredPairsJsonFile(file) {
+    if (!file) return;
+    try {
+      const text = await file.text();
+      const parsed = JSON.parse(text);
+      const rawMap = (parsed && typeof parsed === 'object' && parsed.ignoredPairs && typeof parsed.ignoredPairs === 'object' && !Array.isArray(parsed.ignoredPairs))
+        ? parsed.ignoredPairs
+        : (parsed && typeof parsed === 'object' && !Array.isArray(parsed) && !parsed.type ? parsed : null);
+
+      if (!rawMap) {
+        throw new Error('Invalid backup JSON format.');
+      }
+
+      const cleaned = {};
+      let importedVerseCount = 0;
+      let importedPairCount = 0;
+      for (const [pairKey, list] of Object.entries(rawMap)) {
+        if (typeof pairKey !== 'string' || !pairKey.includes('||') || !Array.isArray(list)) continue;
+        const validKeys = Array.from(new Set(
+          list.filter((k) => typeof k === 'string' && /^\d+:\d+:\d+$/.test(k))
+        ));
+        if (validKeys.length > 0) {
+          cleaned[pairKey] = validKeys;
+          importedPairCount++;
+          importedVerseCount += validKeys.length;
+        }
+      }
+
+      if (importedPairCount === 0) {
+        throw new Error('No valid ignored verse entries found in this JSON file.');
+      }
+
+      const mergeMode = el.toggleImportIgnoredMerge ? Boolean(el.toggleImportIgnoredMerge.checked) : true;
+      if (mergeMode) {
+        for (const [pairKey, keys] of Object.entries(cleaned)) {
+          const existing = Array.isArray(ignoredPairsStore[pairKey]) ? ignoredPairsStore[pairKey] : [];
+          ignoredPairsStore[pairKey] = Array.from(new Set([...existing, ...keys]));
+        }
+      } else {
+        ignoredPairsStore = cleaned;
+      }
+
+      saveIgnoredPairsStore();
+      renderIgnoredBackupStats();
+      if (comparison) renderAll();
+      showToast(`Imported ${importedVerseCount} ignored verse(s) across ${importedPairCount} pair(s)`, 'success');
+    } catch (err) {
+      showToast(`Import failed: ${err.message}`, 'error');
+    }
+  }
+
+  // ---------------------------------------------------------------------------
   // Exports (HTML, CSV, JSON)
   // ---------------------------------------------------------------------------
   function triggerDownload(content, mime, filename) {
@@ -3447,20 +3787,33 @@
 
     el.bookFilter.addEventListener('change', (e) => {
       activeBookFilter = e.target.value || 'all';
+      saveUiPrefs();
       activePageResetAndRender();
     });
 
+    el.cardViewMode.value = cardViewMode;
     el.cardViewMode.addEventListener('change', (e) => {
       cardViewMode = e.target.value || 'inline';
+      saveUiPrefs();
       renderVerseListPage();
     });
 
-    el.toggleIgnoreSpaces.addEventListener('change', (e) => { ignoreSpaces = Boolean(e.target.checked); activePageResetAndRender(); });
-    el.toggleIgnorePunct.addEventListener('change', (e) => { ignorePunct = Boolean(e.target.checked); activePageResetAndRender(); });
-    el.toggleIgnoreSandhi.addEventListener('change', (e) => { ignoreSandhi = Boolean(e.target.checked); activePageResetAndRender(); });
-    el.toggleIgnorePom.addEventListener('change', (e) => { ignorePom = Boolean(e.target.checked); activePageResetAndRender(); });
+    el.toggleIgnoreSpaces.checked = ignoreSpaces;
+    el.toggleIgnorePunct.checked = ignorePunct;
+    el.toggleIgnoreSandhi.checked = ignoreSandhi;
+    el.toggleIgnorePom.checked = ignorePom;
+    if (el.toggleIgnoreCustom) el.toggleIgnoreCustom.checked = ignoreCustom;
+    el.toggleDisplayIgnored.checked = displayIgnoredVerses;
+    updateCustomIgnoreLabel();
+
+    el.toggleIgnoreSpaces.addEventListener('change', (e) => { ignoreSpaces = Boolean(e.target.checked); saveUiPrefs(); activePageResetAndRender(); });
+    el.toggleIgnorePunct.addEventListener('change', (e) => { ignorePunct = Boolean(e.target.checked); saveUiPrefs(); activePageResetAndRender(); });
+    el.toggleIgnoreSandhi.addEventListener('change', (e) => { ignoreSandhi = Boolean(e.target.checked); saveUiPrefs(); activePageResetAndRender(); });
+    el.toggleIgnorePom.addEventListener('change', (e) => { ignorePom = Boolean(e.target.checked); saveUiPrefs(); activePageResetAndRender(); });
+    el.toggleIgnoreCustom?.addEventListener('change', (e) => { ignoreCustom = Boolean(e.target.checked); saveUiPrefs(); activePageResetAndRender(); });
     el.toggleDisplayIgnored.addEventListener('change', (e) => {
       displayIgnoredVerses = Boolean(e.target.checked);
+      saveUiPrefs();
       if (!displayIgnoredVerses) {
         const pairIgnoredSet = getCurrentPairIgnoredSet();
         for (const k of pairIgnoredSet) selectedKeys.delete(k);
@@ -3711,11 +4064,68 @@
     });
     el.btnSyncApplyChoices?.addEventListener('click', applySyncDraftChoices);
 
+    // Custom Ignore Rules Modal
+    el.btnOpenCustomRules?.addEventListener('click', openCustomRulesModal);
+    el.btnCloseCustomRules?.addEventListener('click', () => closeCustomRulesModal());
+    el.customRulesOverlay?.addEventListener('click', (e) => {
+      if (e.target === el.customRulesOverlay) closeCustomRulesModal();
+    });
+    el.formAddCustomRule?.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const fromVal = (el.inputCustomFrom?.value || '').trim();
+      const toVal = (el.inputCustomTo?.value || '').trim();
+      if (!fromVal || !toVal) {
+        showToast('Enter both words/phrases to add a pair', 'warn');
+        return;
+      }
+      if (fromVal === toVal) {
+        showToast('Both words are identical', 'warn');
+        return;
+      }
+      const exists = customIgnoreRules.some(
+        (r) => (r.from === fromVal && r.to === toVal) || (r.from === toVal && r.to === fromVal)
+      );
+      if (exists) {
+        showToast('This pair is already in your custom rules', 'info');
+        return;
+      }
+      customIgnoreRules.push({ from: fromVal, to: toVal });
+      saveCustomIgnoreRules();
+      if (!ignoreCustom) {
+        ignoreCustom = true;
+        if (el.toggleIgnoreCustom) el.toggleIgnoreCustom.checked = true;
+        saveUiPrefs();
+      }
+      updateCustomIgnoreLabel();
+      renderCustomRulesList();
+      el.inputCustomFrom.value = '';
+      el.inputCustomTo.value = '';
+      el.inputCustomFrom.focus();
+      if (comparison) activePageResetAndRender();
+      showToast(`Added custom pair: ${fromVal} ↔ ${toVal}`, 'success');
+    });
+
+    // Ignored Verses Backup & Restore Modal
+    el.btnOpenIgnoredBackup?.addEventListener('click', openIgnoredBackupModal);
+    el.btnCloseIgnoredBackup?.addEventListener('click', () => closeIgnoredBackupModal());
+    el.ignoredBackupOverlay?.addEventListener('click', (e) => {
+      if (e.target === el.ignoredBackupOverlay) closeIgnoredBackupModal();
+    });
+    el.btnExportIgnoredJson?.addEventListener('click', exportIgnoredPairsJson);
+    el.btnImportIgnoredJson?.addEventListener('click', () => el.inputImportIgnoredFile?.click());
+    el.inputImportIgnoredFile?.addEventListener('change', async (e) => {
+      const file = e.target.files?.[0];
+      if (file) await importIgnoredPairsJsonFile(file);
+      e.target.value = '';
+    });
+
     // Keyboard shortcuts
     document.addEventListener('keydown', (e) => {
       const inInput = e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA');
       if (e.key === 'Escape') {
         if (el.confirmApplyOverlay.style.display === 'flex') closeConfirmApply();
+        else if (el.customRulesOverlay?.style.display === 'flex') closeCustomRulesModal();
+        else if (el.ignoredBackupOverlay?.style.display === 'flex') closeIgnoredBackupModal();
         else if (el.syncDraftsOverlay?.style.display === 'flex') closeSyncDraftsModal();
         else if (el.commitModalOverlay.style.display === 'flex') closeCommitModal();
         else if (el.resetModalOverlay.style.display === 'flex') closeResetModal();

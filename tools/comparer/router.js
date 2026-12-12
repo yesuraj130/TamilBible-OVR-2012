@@ -14,6 +14,7 @@ import {
   getVvServerVersions,
   loadGitLocalBible,
   resolveVvServerDbPath,
+  revertGitLocalVerses,
   syncVvServer,
   updateGitLocalVerses
 } from './gitService.js';
@@ -263,6 +264,17 @@ export function createComparerRouter() {
       const expected = req.get('x-git-session-expected') === '1';
       const updates = Array.isArray(req.body?.updates) ? req.body.updates : [];
       const result = await updateGitLocalVerses(updates, expected);
+      res.json(result);
+    } catch (err) {
+      handleError(res, err);
+    }
+  });
+
+  router.post('/api/git-local/revert', requireSameOriginAndHeader, async (req, res) => {
+    try {
+      const expected = req.get('x-git-session-expected') === '1';
+      const refs = Array.isArray(req.body?.refs) ? req.body.refs : [];
+      const result = await revertGitLocalVerses(refs, expected);
       res.json(result);
     } catch (err) {
       handleError(res, err);

@@ -516,6 +516,86 @@ export async function updateGitLocalVerses(updates, clientExpected = false) {
   });
 }
 
+/**
+ * Revert one or more specific verses back to HEAD in .tmp-repo without discarding other edits.
+ */
+export async function revertGitLocalVerses(refs, clientExpected = false) {
+  ensureGitLocalAvailable(clientExpected);
+  if (!Array.isArray(refs) || refs.length === 0) {
+    throw new Error('No verse references provided to revert.');
+  }
+  if (refs.length > 500) {
+    throw new Error('Revert batch exceeds limit of 500 verses.');
+  }
+
+  return withGitLocalLock(async () => {
+    ensureGitLocalAvailable(clientExpected);
+    const meta = readRepoMeta();
+    const bookMap = new Map();
+    for (const b of meta.books) {
+      bookMap.set(Number(b.bookNum), b);
+    }
+
+    const byChapter = new Map();
+    for (const r of refs) {
+      const bookNum = Number(r?.bookNum);
+      const chNum = Number(r?.chNum);
+      const verseNum = Number(r?.verseNum);
+      if (!Number.isInteger(bookNum) || !bookMap.has(bookNum)) {
+        throw new Error(`Invalid bookNum: ${r?.bookNum}`);
+      }
+      if (!Number.isInteger(chNum) || chNum < 1 || chNum > 200) {
+        throw new Error(`Invalid chNum: ${r?.chNum}`);
+      }
+      if (!Number.isInteger(verseNum) || verseNum < 1 || verseNum > 250) {
+        throw new Error(`Invalid verseNum: ${r?.verseNum}`);
+      }
+      const chKey = `${bookNum}:${chNum}`;
+      if (!byChapter.has(chKey)) {
+        byChapter.set(chKey, { bookMeta: bookMap.get(bookNum), chNum, verseNums: new Set() });
+      }
+      byChapter.get(chKey).verseNums.add(verseNum);
+    }
+
+    const revertedRefs = [];
+    for (const { bookMeta, chNum, verseNums } of byChapter.values()) {
+      const relPath = `src/${bookMeta.folder}/${String(chNum).padStart(3, '0')}.txt`;
+      const absPath = assertInsideDir(TMP_REPO_DIR, path.join(TMP_REPO_DIR, relPath));
+      if (!fs.existsSync(absPath)) {
+        throw new Error(`Chapter file not found: ${relPath}`);
+      }
+
+      const { stdout } = await runGit(['show', `HEAD:${relPath}`], { cwd: TMP_REPO_DIR });
+      const normHead = stripBom(stdout).replace(/\r\n/g, '\n').replace(/\r/g, '\n');
+      const headLines = normHead.endsWith('\n') ? normHead.slice(0, -1).split('\n') : normHead.split('\n');
+
+      const { lines } = readChapterLines(absPath);
+      for (const verseNum of verseNums) {
+        const idx = verseNum - 1;
+        if (idx < 0 || idx >= lines.length || idx >= headLines.length) {
+          throw new Error(`Verse ${bookMeta.bookNum}:${chNum}:${verseNum} is out of range.`);
+        }
+        lines[idx] = headLines[idx];
+        revertedRefs.push({
+          key: `${bookMeta.bookNum}:${chNum}:${verseNum}`,
+          bookNum: bookMeta.bookNum,
+          chNum,
+          verseNum,
+          text: headLines[idx]
+        });
+      }
+      writeChapterLines(absPath, lines);
+    }
+
+    const status = await getGitLocalStatus(false);
+    return {
+      revertedCount: revertedRefs.length,
+      revertedRefs,
+      status
+    };
+  });
+}
+
 export async function discardGitLocalChanges(clientExpected = false) {
   return withGitLocalLock(async () => {
     ensureGitLocalAvailable(clientExpected);
