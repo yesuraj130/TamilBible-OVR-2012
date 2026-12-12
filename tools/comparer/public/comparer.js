@@ -2184,6 +2184,85 @@
   // ---------------------------------------------------------------------------
   // Pre-Commit Diff Review & GitHub Push Modal
   // ---------------------------------------------------------------------------
+  function formatVerseRangeList(nums) {
+    if (!nums || nums.length === 0) return '';
+    const sorted = Array.from(new Set(nums)).sort((a, b) => a - b);
+    const ranges = [];
+    let start = sorted[0];
+    let prev = sorted[0];
+    for (let i = 1; i < sorted.length; i++) {
+      if (sorted[i] === prev + 1) {
+        prev = sorted[i];
+      } else {
+        ranges.push(start === prev ? `${start}` : `${start}-${prev}`);
+        start = sorted[i];
+        prev = sorted[i];
+      }
+    }
+    ranges.push(start === prev ? `${start}` : `${start}-${prev}`);
+    return ranges.join(', ');
+  }
+
+  function buildSuggestedCommitMessage(preview) {
+    if (!preview || !Array.isArray(preview.fileDiffs) || preview.fileDiffs.length === 0) return '';
+
+    const files = preview.fileDiffs;
+    const totalVerses = preview.totalChangedVerses || 0;
+
+    // Single file changed -> 1 line (or 2 lines if verse list is long)
+    if (files.length === 1) {
+      const f = files[0];
+      const engName = (f.bookNum && ENGLISH_BOOKS[f.bookNum - 1]) ? ENGLISH_BOOKS[f.bookNum - 1] : '';
+      const bookLabel = engName && f.bookName !== engName ? `${f.bookName} (${engName})` : f.bookName;
+      const vNums = (f.verseChanges || []).map((vc) => vc.verseNum);
+      const rangeStr = formatVerseRangeList(vNums);
+      const singleLine = f.chNum
+        ? `Update ${bookLabel} ${f.chNum}:${rangeStr}`
+        : `Update ${bookLabel} (${totalVerses} verse${totalVerses === 1 ? '' : 's'})`;
+
+      if (singleLine.length <= 85) {
+        return singleLine;
+      }
+      const line1 = `Update ${bookLabel} ${f.chNum || ''} (${totalVerses} verse${totalVerses === 1 ? '' : 's'})`.replace(/\s+/g, ' ').trim();
+      const shortRange = rangeStr.length > 90 ? `${rangeStr.slice(0, 87)}...` : rangeStr;
+      return `${line1}\nVerses: ${shortRange}`;
+    }
+
+    // Multiple files changed -> 2 concise lines
+    const distinctBooks = new Set(files.map((f) => f.bookNum || f.bookName));
+    let line1;
+    if (distinctBooks.size === 1) {
+      const f0 = files[0];
+      const engName = (f0.bookNum && ENGLISH_BOOKS[f0.bookNum - 1]) ? ENGLISH_BOOKS[f0.bookNum - 1] : '';
+      const bookLabel = engName && f0.bookName !== engName ? `${f0.bookName} (${engName})` : f0.bookName;
+      line1 = `Update ${totalVerses} verse${totalVerses === 1 ? '' : 's'} in ${bookLabel} (${files.length} chapters)`;
+    } else {
+      line1 = `Update ${totalVerses} verse${totalVerses === 1 ? '' : 's'} across ${files.length} chapters (${distinctBooks.size} books)`;
+    }
+
+    const parts = [];
+    for (let i = 0; i < files.length; i++) {
+      const f = files[i];
+      const abbr = (f.bookNum && ENGLISH_ABBR[f.bookNum - 1]) ? ENGLISH_ABBR[f.bookNum - 1] : f.bookName;
+      const vNums = (f.verseChanges || []).map((vc) => vc.verseNum);
+      const rangeStr = formatVerseRangeList(vNums);
+      parts.push(f.chNum ? `${abbr} ${f.chNum}:${rangeStr}` : abbr);
+    }
+
+    let line2 = '';
+    for (let i = 0; i < parts.length; i++) {
+      const candidate = line2 ? `${line2}; ${parts[i]}` : parts[i];
+      if (candidate.length > 110 && line2) {
+        const remaining = parts.length - i;
+        line2 += `; +${remaining} more`;
+        break;
+      }
+      line2 = candidate;
+    }
+
+    return line2 ? `${line1}\n${line2}` : line1;
+  }
+
   function closeCommitModal(fromBack = false) {
     if (el.commitModalOverlay.style.display === 'none') return;
     el.commitModalOverlay.style.display = 'none';
@@ -2263,8 +2342,15 @@
             <p>Copy or edit one or more verses in Git Local first, then return here to review and push.</p>
           </div>
         `;
+        if (el.commitMessage.dataset.autoPrefilled === '1') {
+          el.commitMessage.value = '';
+        }
         el.btnConfirmPush.disabled = true;
       } else {
+        if (!el.commitMessage.value.trim() || el.commitMessage.dataset.autoPrefilled === '1') {
+          el.commitMessage.value = buildSuggestedCommitMessage(preview);
+          el.commitMessage.dataset.autoPrefilled = '1';
+        }
         el.commitDiffPreview.innerHTML = preview.fileDiffs.map((f) => {
           const lineOk = f.lineCountBefore === f.lineCountAfter || f.lineCountBefore === 0;
           const rowsHtml = f.verseChanges.map((vc) => {
@@ -2594,6 +2680,9 @@
     el.btnCloseCommitModal.addEventListener('click', () => closeCommitModal());
     el.btnCancelCommit.addEventListener('click', () => closeCommitModal());
     el.commitModalOverlay.addEventListener('click', (e) => { if (e.target === el.commitModalOverlay) closeCommitModal(); });
+    el.commitMessage.addEventListener('input', () => {
+      el.commitMessage.dataset.autoPrefilled = '0';
+    });
 
     el.btnClearToken.addEventListener('click', async () => {
       try {
