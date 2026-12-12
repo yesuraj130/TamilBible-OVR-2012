@@ -71,6 +71,9 @@
   let ignorePunct = false;
   let ignoreSandhi = false;
   let ignorePom = false;
+  let displayIgnoredVerses = false;
+  const IGNORED_PAIRS_STORAGE_KEY = 'vv_bible_comparer_ignored_pairs_v1';
+  let ignoredPairsStore = loadIgnoredPairsStore();
   let currentPage = 1;
   let pageSize = Number(localStorage.getItem('vv_bible_comparer_page_size')) || 40;
   if (![20, 40, 100, 250, 500].includes(pageSize)) pageSize = 40;
@@ -91,6 +94,74 @@
     : null;
 
   const el = {};
+
+  function loadIgnoredPairsStore() {
+    try {
+      const raw = localStorage.getItem(IGNORED_PAIRS_STORAGE_KEY);
+      if (!raw) return {};
+      const parsed = JSON.parse(raw);
+      return (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) ? parsed : {};
+    } catch {
+      return {};
+    }
+  }
+
+  function saveIgnoredPairsStore() {
+    try {
+      localStorage.setItem(IGNORED_PAIRS_STORAGE_KEY, JSON.stringify(ignoredPairsStore));
+    } catch {}
+  }
+
+  function getDbIdentity(db) {
+    if (!db || !db.loaded) return '';
+    if (db.isGitLocal) {
+      const repo = (gitLocalStatus.repoUrl || DEFAULT_REPO_URL)
+        .trim()
+        .replace(/\.git$/i, '')
+        .toLowerCase();
+      return `git:${repo}`;
+    }
+    const raw = (db.fileName || db.versionId || db.title || db.name || '').trim().toLowerCase();
+    return `db:${raw}`;
+  }
+
+  function getCurrentPairKey() {
+    const idA = getDbIdentity(dbA);
+    const idB = getDbIdentity(dbB);
+    if (!idA || !idB) return '';
+    return [idA, idB].sort().join('||');
+  }
+
+  function getCurrentPairIgnoredSet() {
+    const pairKey = getCurrentPairKey();
+    if (!pairKey) return new Set();
+    const arr = ignoredPairsStore[pairKey];
+    return Array.isArray(arr) ? new Set(arr) : new Set();
+  }
+
+  function isVerseManuallyIgnored(key) {
+    if (!key) return false;
+    return getCurrentPairIgnoredSet().has(key);
+  }
+
+  function setVerseIgnoredForCurrentPair(key, shouldIgnore) {
+    const pairKey = getCurrentPairKey();
+    if (!pairKey || !key) return false;
+    const set = getCurrentPairIgnoredSet();
+    if (shouldIgnore) {
+      set.add(key);
+      selectedKeys.delete(key);
+    } else {
+      set.delete(key);
+    }
+    if (set.size === 0) {
+      delete ignoredPairsStore[pairKey];
+    } else {
+      ignoredPairsStore[pairKey] = Array.from(set);
+    }
+    saveIgnoredPairsStore();
+    return true;
+  }
 
   function createEmptyDb(label) {
     return {
@@ -146,6 +217,8 @@
     el.toggleIgnorePunct = document.getElementById('toggle-ignore-punct');
     el.toggleIgnoreSandhi = document.getElementById('toggle-ignore-sandhi');
     el.toggleIgnorePom = document.getElementById('toggle-ignore-pom');
+    el.toggleDisplayIgnored = document.getElementById('toggle-display-ignored');
+    el.labelDisplayIgnored = document.getElementById('label-display-ignored');
 
     el.gitBulkBar = document.getElementById('git-bulk-bar');
     el.toggleSelectPage = document.getElementById('toggle-select-page');
@@ -178,6 +251,7 @@
     el.modalBody = document.getElementById('diff-modal-body');
     el.btnModalGranularity = document.getElementById('btn-modal-granularity');
     el.btnModalLayout = document.getElementById('btn-modal-layout');
+    el.btnModalIgnore = document.getElementById('btn-modal-ignore');
     el.btnModalPrev = document.getElementById('btn-diff-modal-prev');
     el.btnModalNext = document.getElementById('btn-diff-modal-next');
     el.btnModalClose = document.getElementById('btn-close-diff-modal');
@@ -1268,6 +1342,13 @@
     el.similarityBadge.style.display = 'inline-block';
     el.similarityBadge.textContent = `Exact ${comparison.exactPct}% • Letter Match ${comparison.letterPct}%`;
 
+    const pairIgnoredSet = getCurrentPairIgnoredSet();
+    if (el.labelDisplayIgnored) {
+      el.labelDisplayIgnored.textContent = pairIgnoredSet.size > 0
+        ? `Display ignored verses (${pairIgnoredSet.size.toLocaleString()})`
+        : 'Display ignored verses';
+    }
+
     let visModified = 0;
     let visAdded = 0;
     let visRemoved = 0;
@@ -1279,6 +1360,7 @@
 
     for (let i = 0; i < comparison.items.length; i++) {
       const item = comparison.items[i];
+      if (!displayIgnoredVerses && pairIgnoredSet.has(item.key)) continue;
       if (item.status === 'unchanged' || isHiddenByIgnoreToggles(item)) {
         visUnchanged++;
       } else if (item.status === 'modified') {
@@ -1300,6 +1382,7 @@
     const tabFiltered = [];
     for (let i = 0; i < comparison.items.length; i++) {
       const item = comparison.items[i];
+      if (!displayIgnoredVerses && pairIgnoredSet.has(item.key)) continue;
       const ignored = isHiddenByIgnoreToggles(item);
       const effectiveStatus = ignored ? 'unchanged' : item.status;
 
@@ -1732,13 +1815,18 @@
       `;
     } else {
       const otherSlot = gitSlot === 'A' ? 'B' : 'A';
+      const pairIgnoredSet = getCurrentPairIgnoredSet();
       el.listContainer.innerHTML = pageItems.map((item) => {
         const catMeta = CATEGORY_META[item.primaryCategory];
         const statusClass = item.status === 'modified' ? `cat-${item.primaryCategory}` : `status-${item.status}`;
         const isSelected = selectedKeys.has(item.key);
         const isEdited = editedSessionKeys.has(item.key);
+        const isManuallyIgnored = pairIgnoredSet.has(item.key);
 
         let badgesHtml = '';
+        if (isManuallyIgnored) {
+          badgesHtml += '<span class="bible-cat-badge badge-ignored">🚫 Ignored</span>';
+        }
         if (isEdited) {
           badgesHtml += '<span class="bible-cat-badge badge-edited">✎ Edited</span>';
         }
@@ -1766,6 +1854,7 @@
           }
           actionsHtml += `<button type="button" class="btn-card-action" data-edit-key="${escapeHtml(item.key)}" title="Edit Git Local verse manually">✎ Edit</button>`;
         }
+        actionsHtml += `<button type="button" class="btn-card-action btn-card-ignore ${isManuallyIgnored ? 'is-ignored' : ''}" data-ignore-key="${escapeHtml(item.key)}" title="${isManuallyIgnored ? 'Restore this verse for this pair of versions' : 'Ignore this verse for this pair of versions'}">${isManuallyIgnored ? '↩ Unignore' : '🚫 Ignore'}</button>`;
 
         let checkboxHtml = '';
         if (gitSlot && item.status === 'modified') {
@@ -1790,7 +1879,7 @@
         }
 
         return `
-          <article class="bible-verse-card ${statusClass} ${isSelected ? 'selected-for-bulk' : ''}" data-key="${escapeHtml(item.key)}">
+          <article class="bible-verse-card ${statusClass} ${isSelected ? 'selected-for-bulk' : ''} ${isManuallyIgnored ? 'is-manually-ignored' : ''}" data-key="${escapeHtml(item.key)}">
             <div class="bible-verse-card-header">
               <div class="bible-verse-ref-wrap">
                 ${checkboxHtml}
@@ -1832,6 +1921,17 @@
           e.stopPropagation();
           const key = btn.getAttribute('data-edit-key');
           openDiffModal(key, true);
+        });
+      });
+
+      el.listContainer.querySelectorAll('[data-ignore-key]').forEach((btn) => {
+        btn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          const key = btn.getAttribute('data-ignore-key');
+          const wasIgnored = isVerseManuallyIgnored(key);
+          setVerseIgnoredForCurrentPair(key, !wasIgnored);
+          renderAll();
+          showToast(wasIgnored ? 'Verse restored to list' : 'Verse ignored for this pair', 'info');
         });
       });
 
@@ -1977,7 +2077,9 @@
 
     el.modalTitle.textContent = `${item.displayRef} (${item.engRef})`;
     const catMeta = CATEGORY_META[item.primaryCategory];
+    const isManuallyIgnored = isVerseManuallyIgnored(key);
     let badges = '';
+    if (isManuallyIgnored) badges += '<span class="bible-cat-badge badge-ignored">🚫 Ignored</span>';
     if (editedSessionKeys.has(key)) badges += '<span class="bible-cat-badge badge-edited">✎ Edited</span>';
     if (item.status === 'modified' && catMeta) {
       badges += `<span class="bible-cat-badge ${catMeta.badgeClass}">${catMeta.icon} ${catMeta.label}</span>`;
@@ -2084,6 +2186,13 @@
 
     el.btnModalGranularity.textContent = modalGranularity === 'char' ? '🔤 Pure Char' : '🔤 Word+Char';
     el.btnModalLayout.textContent = modalLayout === 'side-by-side' ? '◫ Side-by-Side' : '☰ Unified';
+    if (el.btnModalIgnore) {
+      el.btnModalIgnore.textContent = isManuallyIgnored ? '↩ Unignore' : '🚫 Ignore';
+      el.btnModalIgnore.classList.toggle('is-ignored', isManuallyIgnored);
+      el.btnModalIgnore.title = isManuallyIgnored
+        ? 'Restore this verse for this pair of versions'
+        : 'Ignore this verse for this pair of versions';
+    }
 
     const idx = currentFilteredList.findIndex((x) => x.key === key);
     el.btnModalPrev.disabled = idx <= 0;
@@ -2458,7 +2567,7 @@
       generatedAt: new Date().toISOString(),
       dbA: { name: dbA.name, file: dbA.fileName, verses: dbA.verses.size },
       dbB: { name: dbB.name, file: dbB.fileName, verses: dbB.verses.size },
-      filters: { activeTab, activeGroup, activeBookFilter, ignoreSpaces, ignorePunct, ignoreSandhi, ignorePom, searchQuery },
+      filters: { activeTab, activeGroup, activeBookFilter, ignoreSpaces, ignorePunct, ignoreSandhi, ignorePom, displayIgnoredVerses, searchQuery },
       totalFiltered: currentFilteredList.length,
       items: currentFilteredList.map((x) => ({
         ref: x.displayRef, engRef: x.engRef, key: x.key, status: x.status,
@@ -2593,6 +2702,14 @@
     el.toggleIgnorePunct.addEventListener('change', (e) => { ignorePunct = Boolean(e.target.checked); activePageResetAndRender(); });
     el.toggleIgnoreSandhi.addEventListener('change', (e) => { ignoreSandhi = Boolean(e.target.checked); activePageResetAndRender(); });
     el.toggleIgnorePom.addEventListener('change', (e) => { ignorePom = Boolean(e.target.checked); activePageResetAndRender(); });
+    el.toggleDisplayIgnored.addEventListener('change', (e) => {
+      displayIgnoredVerses = Boolean(e.target.checked);
+      if (!displayIgnoredVerses) {
+        const pairIgnoredSet = getCurrentPairIgnoredSet();
+        for (const k of pairIgnoredSet) selectedKeys.delete(k);
+      }
+      activePageResetAndRender();
+    });
 
     el.pageSizeSelect.value = String(pageSize);
     el.pageSizeSelect.addEventListener('change', (e) => {
@@ -2673,6 +2790,25 @@
     el.btnModalLayout.addEventListener('click', () => {
       modalLayout = modalLayout === 'side-by-side' ? 'unified' : 'side-by-side';
       if (currentModalKey) openDiffModal(currentModalKey, false);
+    });
+    el.btnModalIgnore.addEventListener('click', () => {
+      if (!currentModalKey) return;
+      const key = currentModalKey;
+      const prevIdx = currentFilteredList.findIndex((x) => x.key === key);
+      const wasIgnored = isVerseManuallyIgnored(key);
+      setVerseIgnoredForCurrentPair(key, !wasIgnored);
+      renderAll();
+      showToast(wasIgnored ? 'Verse restored to list' : 'Verse ignored for this pair', 'info');
+      if (!wasIgnored && !displayIgnoredVerses) {
+        if (currentFilteredList.length === 0) {
+          closeDiffModal();
+        } else {
+          const nextIdx = Math.min(Math.max(prevIdx, 0), currentFilteredList.length - 1);
+          openDiffModal(currentFilteredList[nextIdx].key, false);
+        }
+      } else {
+        openDiffModal(key, false);
+      }
     });
 
     // Commit & Push Modal

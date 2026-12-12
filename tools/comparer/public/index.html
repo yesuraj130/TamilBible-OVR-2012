@@ -181,6 +181,10 @@
             <input type="checkbox" id="toggle-ignore-pom">
             <span>Ignore போம்/போ</span>
           </label>
+          <label class="bible-toggle-label" title="Show verses manually ignored for this pair of Bible versions">
+            <input type="checkbox" id="toggle-display-ignored">
+            <span id="label-display-ignored">Display ignored verses</span>
+          </label>
         </div>
       </div>
 
@@ -239,6 +243,7 @@
         <div class="diff-modal-header-tools">
           <button type="button" id="btn-modal-granularity" class="btn-cleaner-nav" title="Switch between Word+Char highlight and Pure Character diff">🔤 Word+Char</button>
           <button type="button" id="btn-modal-layout" class="btn-cleaner-nav" title="Switch Side-by-Side / Unified view">◫ Side-by-Side</button>
+          <button type="button" id="btn-modal-ignore" class="btn-cleaner-nav btn-modal-ignore" title="Ignore this verse for this pair of versions">🚫 Ignore</button>
           <div class="diff-modal-nav-pair">
             <button type="button" id="btn-diff-modal-prev" class="btn-cleaner-nav" title="Previous Verse (Arrow Left)">&larr; Prev</button>
             <button type="button" id="btn-diff-modal-next" class="btn-cleaner-nav" title="Next Verse (Arrow Right)">Next &rarr;</button>

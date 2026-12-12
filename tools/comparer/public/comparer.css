@@ -803,6 +803,11 @@ kbd {
   border-color: #10b981;
 }
 
+.bible-verse-card.is-manually-ignored {
+  opacity: 0.72;
+  border-style: dashed;
+}
+
 .bible-verse-card.status-added { border-left-color: #10b981; }
 .bible-verse-card.status-removed { border-left-color: #ef4444; }
 .bible-verse-card.status-unchanged { border-left-color: #475569; }
@@ -874,6 +879,7 @@ kbd {
 .badge-unchanged { background: rgba(100, 116, 139, 0.18); color: #94a3b8; border: 1px solid rgba(100, 116, 139, 0.3); }
 .badge-delta { background: #0f172a; color: #94a3b8; border: 1px solid #293852; font-family: ui-monospace, monospace; }
 .badge-edited { background: rgba(16, 185, 129, 0.25); color: #6ee7b7; border: 1px solid rgba(16, 185, 129, 0.5); }
+.badge-ignored { background: rgba(148, 163, 184, 0.2); color: #cbd5e1; border: 1px dashed rgba(148, 163, 184, 0.5); }
 
 .btn-card-action {
   background: #162238;
@@ -900,6 +906,32 @@ kbd {
 .btn-card-copy:hover {
   background: rgba(16, 185, 129, 0.32);
   border-color: #34d399;
+}
+
+.btn-card-ignore {
+  background: rgba(148, 163, 184, 0.12);
+  color: #cbd5e1;
+  border-color: rgba(148, 163, 184, 0.35);
+}
+
+.btn-card-ignore:hover {
+  background: rgba(239, 68, 68, 0.18);
+  border-color: rgba(248, 113, 113, 0.5);
+  color: #fecaca;
+}
+
+.btn-card-ignore.is-ignored,
+.btn-modal-ignore.is-ignored {
+  background: rgba(245, 158, 11, 0.18);
+  color: #fcd34d;
+  border-color: rgba(245, 158, 11, 0.45);
+}
+
+.btn-card-ignore.is-ignored:hover,
+.btn-modal-ignore.is-ignored:hover {
+  background: rgba(245, 158, 11, 0.3);
+  border-color: #fbbf24;
+  color: #fef3c7;
 }
 
 /* Diff Typography */
