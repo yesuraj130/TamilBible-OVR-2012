@@ -1353,8 +1353,18 @@ kbd {
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.05em;
-  color: #64748b;
-  margin-bottom: 8px;
+  color: #94a3b8;
+  cursor: pointer;
+  user-select: none;
+  list-style-position: inside;
+}
+
+.bible-context-title:hover {
+  color: #e2e8f0;
+}
+
+.bible-context-list {
+  margin-top: 8px;
 }
 
 .bible-context-row {
@@ -1366,6 +1376,10 @@ kbd {
   font-size: 12px;
   line-height: 1.5;
   color: #94a3b8;
+}
+
+.bible-context-row .ctx-same {
+  grid-column: 2 / -1;
 }
 
 .bible-context-row.ctx-current {
@@ -1711,10 +1725,6 @@ kbd {
     font-size: 16px;
     padding: 10px 12px;
     min-height: 44px;
-  }
-
-  .git-editor-textarea {
-    min-height: 110px;
   }
 
   .git-editor-header {

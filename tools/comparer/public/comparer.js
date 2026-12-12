@@ -2034,7 +2034,7 @@
             <strong style="font-size:13px; color:#6ee7b7;">✎ Edit Verse in Git Local (Slot ${gitSlot} • UTF-8 / single line)</strong>
             ${item.status === 'modified' ? `<button type="button" id="btn-modal-copy-other" class="btn-card-action btn-card-copy">Use Slot ${otherSlot} (${escapeHtml(otherName)}) → Git Local</button>` : ''}
           </div>
-          <textarea id="modal-git-editor-input" class="git-editor-textarea" rows="3">${escapeHtml(currentGitText)}</textarea>
+          <textarea id="modal-git-editor-input" class="git-editor-textarea" rows="1">${escapeHtml(currentGitText)}</textarea>
           <div id="modal-editor-live-diff" class="bible-diff-inline" style="font-size:13px; color:#94a3b8;"></div>
           <div class="git-editor-actions">
             <span class="field-hint">Line breaks are disallowed (1 line = 1 verse). Saved locally to <code>.tmp-repo</code>.</span>
@@ -2048,29 +2048,38 @@
       void otherText;
     }
 
-    // Surrounding chapter context (±2 verses)
+    // Surrounding chapter context (±2 verses) inside a default-collapsed expander
     const ctxRows = [];
     for (let v = Math.max(1, item.verseNum - 2); v <= item.verseNum + 2; v++) {
       const ck = `${item.bookNum}:${item.chNum}:${v}`;
       const cA = dbA.verses.get(ck)?.text || '';
       const cB = dbB.verses.get(ck)?.text || '';
       if (!cA && !cB) continue;
-      ctxRows.push(`
-        <div class="bible-context-row ${v === item.verseNum ? 'ctx-current' : ''}">
-          <span class="bible-context-vnum">${item.chNum}:${v}</span>
-          <div>${escapeHtml(cA)}</div>
-          <div class="ctx-b">${escapeHtml(cB)}</div>
-        </div>
-      `);
+      if (cA === cB) {
+        ctxRows.push(`
+          <div class="bible-context-row ${v === item.verseNum ? 'ctx-current' : ''}">
+            <span class="bible-context-vnum">${item.chNum}:${v}</span>
+            <div class="ctx-same">${escapeHtml(cA)}</div>
+          </div>
+        `);
+      } else {
+        ctxRows.push(`
+          <div class="bible-context-row ${v === item.verseNum ? 'ctx-current' : ''}">
+            <span class="bible-context-vnum">${item.chNum}:${v}</span>
+            <div>${escapeHtml(cA)}</div>
+            <div class="ctx-b">${escapeHtml(cB)}</div>
+          </div>
+        `);
+      }
     }
 
     el.modalBody.innerHTML = `
       ${mainDiffHtml}
       ${editorHtml}
-      <div class="bible-context-section">
-        <div class="bible-context-title">Surrounding Chapter Context</div>
-        ${ctxRows.join('')}
-      </div>
+      <details class="bible-context-section">
+        <summary class="bible-context-title">Surrounding Chapter Context (${ctxRows.length})</summary>
+        <div class="bible-context-list">${ctxRows.join('')}</div>
+      </details>
     `;
 
     el.btnModalGranularity.textContent = modalGranularity === 'char' ? '🔤 Pure Char' : '🔤 Word+Char';
@@ -2142,6 +2151,18 @@
 
     el.modalOverlay.style.display = 'flex';
     registerDialogBack('diff-modal', () => closeDiffModal(true));
+
+    // Size the edit verse textarea on open to content height + 1 extra line (while keeping manual resize handle)
+    if (gitSlot) {
+      const inputEl = document.getElementById('modal-git-editor-input');
+      if (inputEl) {
+        inputEl.style.height = 'auto';
+        const cs = window.getComputedStyle(inputEl);
+        const lineH = parseFloat(cs.lineHeight) || (parseFloat(cs.fontSize) * 1.6) || 24;
+        const borderV = (parseFloat(cs.borderTopWidth) || 0) + (parseFloat(cs.borderBottomWidth) || 0);
+        inputEl.style.height = `${Math.ceil(inputEl.scrollHeight + lineH + borderV)}px`;
+      }
+    }
   }
 
   function closeDiffModal(fromBack = false) {
