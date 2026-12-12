@@ -1923,10 +1923,14 @@
     el.similarityBadge.style.display = 'none';
     el.footerPagination.innerHTML = '';
 
-    const hasVvTamil1986 = serverVersions.some((v) => v.file === 'tamil_ov_1986.db');
     const quickButtons = [];
     quickButtons.push(`
-      <button type="button" id="btn-quick-git-local" class="btn-quick-pair">
+      <button type="button" id="btn-quick-compare-bsi" class="btn-quick-pair">
+        ⚡ Quick Compare: Tamil BSI vs Git Local
+      </button>
+    `);
+    quickButtons.push(`
+      <button type="button" id="btn-quick-git-local" class="btn-cleaner-nav" style="padding: 9px 14px; font-size: 13px;">
         📂 Load Git Local (TamilBible-OVR-2012) into A
       </button>
     `);
@@ -1934,12 +1938,6 @@
       quickButtons.push(`
         <button type="button" id="btn-quick-sync-vv" class="btn-cleaner-nav" style="padding: 9px 14px; font-size: 13px;">
           🔄 Clone VerseViewServer Reference DBs
-        </button>
-      `);
-    } else if (hasVvTamil1986) {
-      quickButtons.push(`
-        <button type="button" id="btn-quick-compare-1986" class="btn-cleaner-nav" style="padding: 9px 14px; font-size: 13px;">
-          ⚡ Quick Compare: Git Local vs Tamil (OV 1986)
         </button>
       `);
     }
@@ -1963,15 +1961,36 @@
     if (btnSyncVv) {
       btnSyncVv.addEventListener('click', () => syncVerseViewServer(false));
     }
-    const btnQuick1986 = document.getElementById('btn-quick-compare-1986');
-    if (btnQuick1986) {
-      btnQuick1986.addEventListener('click', async () => {
-        if (!gitLocalStatus.cloned) {
-          promptGitLocalSetup('A');
-        } else {
-          await loadGitLocalIntoSlot('A');
+    const btnQuickBsi = document.getElementById('btn-quick-compare-bsi');
+    if (btnQuickBsi) {
+      btnQuickBsi.addEventListener('click', async () => {
+        btnQuickBsi.disabled = true;
+        try {
+          if (dbA.loaded && dbA.isGitLocal) {
+            dbA = createEmptyDb('Bible A (Reference)');
+            updateDbCardUI('A');
+          }
+
+          const loadSlotA = (async () => {
+            if (!vvServerCloned || !serverVersions.some((v) => v.file === 'tamil.db')) {
+              const ok = await syncVerseViewServer(false);
+              if (!ok) return;
+            }
+            await loadServerBible('tamil.db', 'A');
+          })();
+
+          const loadSlotB = (async () => {
+            if (!gitLocalStatus.cloned) {
+              await cloneAndLoadGitLocal(gitLocalStatus.repoUrl || DEFAULT_REPO_URL, 'B', false);
+            } else {
+              await loadGitLocalIntoSlot('B');
+            }
+          })();
+
+          await Promise.all([loadSlotA, loadSlotB]);
+        } finally {
+          if (btnQuickBsi.isConnected) btnQuickBsi.disabled = false;
         }
-        await loadServerBible('tamil_ov_1986.db', 'B');
       });
     }
   }
